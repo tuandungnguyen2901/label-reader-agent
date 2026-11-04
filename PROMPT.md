@@ -41,6 +41,28 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
     - Need it? Yes/No badge + max 8 words why
     - flag: ok / note / watch, with a one-line note when flagged
   Filter toggle: All / Worth knowing.
+
+# Compare: "Worth it?" (side by side)
+- From a result, "Compare" lets the user scan/pick/paste a second product. Show both
+  side by side (stacked on narrow screens or at large Dynamic Type sizes).
+- Price input per product: price + package size + unit (g, kg, ml, L, oz, fl oz, count).
+  Typed by the user, never guessed. Compute unit price locally (per 100 g / 100 ml /
+  per item) and show it. Units must match (weight vs weight, volume vs volume);
+  otherwise say they can't be compared on price.
+- Ingredient comparison: verdicts, allergen chips (highlight anything on the
+  "I'm avoiding..." list), count of "watch"/"note" flags, count of "Need it? No"
+  ingredients, and ingredients only in one product.
+- Verdict on the pricier product: "Worth it" / "Not worth it" / "Toss-up", plus one
+  line of why (max 12 words), e.g. "Same stuff, 40% more per 100 g." Make it
+  deterministic and unit-tested in a `CompareEngine` (no network). Rules: if the
+  pricier one has an ingredient the user avoids, or is not better on ingredients →
+  "Not worth it"; if clearly better (better verdict or fewer watch flags) and costs
+  ≤ 50% more per unit → "Worth it"; otherwise "Toss-up". If prices are missing, show
+  the ingredient comparison only.
+- Show the % price difference per unit. Same tone: honest, no scare tactics, cheaper
+  is not "bad". Footer: price is what you entered; check the shelf tag.
+- Fully accessible: VoiceOver reads each side as one group, then the verdict; the
+  verdict works with Read aloud; it doesn't rely on color alone.
 - Tone: short, direct, like a gym-education Instagram account. No jargon, no
   scare tactics, no calling ordinary ingredients "bad". Footer: general info,
   not medical advice; check the package for serious allergies.
@@ -70,6 +92,9 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
       (on iOS 17 if that runtime is installed) and on iPhone 16.
 - [ ] Scan, photo, and paste flows all work in the simulator with MockExplainer.
 - [ ] Result screen shows every field above, with filter and verdict.
+- [ ] Compare flow works in the simulator with MockExplainer: two products, prices,
+      unit price, and Worth it / Not worth it / Toss-up verdict. CompareEngine unit
+      tests cover each verdict, mismatched units, and missing prices.
 - [ ] Unit tests: JSON decoding (valid, partial, malformed), view-model states,
       OCR text cleanup. UI test: paste text, get result, toggle filter.
 - [ ] Accessibility audit passes: largest Dynamic Type size, VoiceOver, dark mode.
