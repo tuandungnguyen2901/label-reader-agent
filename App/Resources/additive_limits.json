@@ -84,7 +84,7 @@
       "adiMgPerKgBodyWeight": 7,
       "limitText": "EFSA ADI 7 mg/kg body weight/day",
       "source": "EFSA",
-      "url": "https://www.efsa.europa.eu/en/topics/topic/food-colours",
+      "url": "https://www.efsa.europa.eu/en/efsajournal/pub/1327",
       "compareStatedAmounts": true
     },
     {
@@ -94,7 +94,7 @@
       "adiMgPerKgBodyWeight": 7.5,
       "limitText": "EFSA ADI 7.5 mg/kg body weight/day",
       "source": "EFSA",
-      "url": "https://www.efsa.europa.eu/en/topics/topic/food-colours",
+      "url": "https://www.efsa.europa.eu/en/efsajournal/pub/1331",
       "compareStatedAmounts": true
     },
     {
@@ -104,7 +104,7 @@
       "adiMgPerKgBodyWeight": 0.07,
       "limitText": "EFSA ADI 0.07 mg/kg body weight/day, as nitrite ion",
       "source": "EFSA",
-      "url": "https://www.efsa.europa.eu/en/press/news/170615",
+      "url": "https://www.efsa.europa.eu/en/efsajournal/pub/4786",
       "compareStatedAmounts": false
     }
   ]
