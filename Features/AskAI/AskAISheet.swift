@@ -148,6 +148,7 @@ struct AskAISheet: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(model.isSending)
             .accessibilityHint(model.sendHint)
             .accessibilityIdentifier("askai.send")

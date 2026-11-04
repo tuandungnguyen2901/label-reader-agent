@@ -11,7 +11,7 @@ final class AccessibilityUITests: XCTestCase {
     func testMainScreensAtLargestTextSize() throws {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-UseMockExplainer", "-InMemoryShelf",
+            "-UseMockExplainer", "-InMemoryShelf", "-UITestDisableAnimations",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
         app.launch()
@@ -23,7 +23,7 @@ final class AccessibilityUITests: XCTestCase {
         assertTappable(camera, in: app)
         assertTappable(app.buttons["scan.photo"], in: app)
         let editor = app.textViews["scan.labelText"]
-        scrollUntilHittable(editor, in: app)
+        XCTAssertTrue(reveal(editor, in: app), "Label text editor is reachable")
         editor.tap()
         editor.typeText("Ingredients: water, sugar, peanuts, sodium nitrite")
         let keyboardDone = app.buttons["Done"]
@@ -88,8 +88,7 @@ final class AccessibilityUITests: XCTestCase {
         assertTappable(ate, in: app)
         assertTappable(app.buttons["purchased.item"], in: app)
         let footer = app.descendants(matching: .any)["purchased.footer"]
-        for _ in 0..<10 where !footer.isHittable { app.swipeUp() }
-        XCTAssertTrue(footer.exists)
+        XCTAssertTrue(reveal(footer, in: app), "Purchased footer is reachable")
 
         // Settings: A- / A+ and Delete all are reachable.
         app.tabBars.buttons["Settings"].tap()
@@ -101,22 +100,37 @@ final class AccessibilityUITests: XCTestCase {
         if !value.label.contains("smaller") {
             XCTAssertFalse(larger.isEnabled, "Already the largest size, so A+ is off")
         }
-        assertTappable(app.buttons["settings.shelf.deleteAll"], in: app)
+        // Delete all sits at the bottom of a lazy Form, so it only exists once scrolled into view.
+        let deleteAll = app.buttons["settings.shelf.deleteAll"]
+        assertTappable(deleteAll, in: app)
+        XCTAssertTrue(deleteAll.isEnabled, "A scan and a purchase are saved, so Delete all is on")
     }
 
     // MARK: Helpers
 
     /// Scrolls until the element can be tapped, then checks it is at least 48pt tall.
+    /// Lazy lists only create rows near the screen, so this scrolls before expecting the element to exist.
     private func assertTappable(_ element: XCUIElement, in app: XCUIApplication,
                                 file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element.waitForExistence(timeout: 5), "\(element) exists", file: file, line: line)
-        scrollUntilHittable(element, in: app)
-        XCTAssertTrue(element.isHittable, "\(element) is hittable", file: file, line: line)
+        guard reveal(element, in: app) else {
+            XCTFail("\(element) exists and is hittable", file: file, line: line)
+            return
+        }
         XCTAssertGreaterThanOrEqual(element.frame.height, 47.5, "48pt tap target: \(element)", file: file, line: line)
     }
 
-    private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeDown() }
+    /// Returns as soon as the element is on screen and hittable: up to 8 swipes up, then back down.
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8) -> Bool {
+        func ready() -> Bool { element.exists && element.isHittable }
+        if element.waitForExistence(timeout: 1), element.isHittable { return true }
+        for _ in 0..<maxSwipes {
+            app.swipeUp()
+            if ready() { return true }
+        }
+        for _ in 0..<(maxSwipes * 2) {
+            app.swipeDown()
+            if ready() { return true }
+        }
+        return false
     }
 }

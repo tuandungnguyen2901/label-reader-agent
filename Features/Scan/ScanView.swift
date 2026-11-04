@@ -67,6 +67,7 @@ struct ScanView: View {
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Color("AccentFill"))
         .disabled(model.isReadingPhoto || model.isLoading)
         .accessibilityHint("Point the camera at the ingredients. The photo stays on your phone.")
         .accessibilityIdentifier("scan.camera")
@@ -221,6 +222,7 @@ struct ScanView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(!model.canAnalyze)
             .accessibilityIdentifier("scan.analyze")
         }

@@ -71,6 +71,7 @@ struct RescanView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(model.isReadingPhoto || model.isLoading)
             .accessibilityIdentifier("rescan.camera")
 
@@ -153,6 +154,7 @@ struct RescanView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(!model.canRescan)
             .accessibilityIdentifier("rescan.run")
         }

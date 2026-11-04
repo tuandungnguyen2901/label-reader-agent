@@ -178,6 +178,7 @@ struct AteSomeSheet: View {
                             .frame(maxWidth: .infinity, minHeight: 48)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(Color("AccentFill"))
                     .accessibilityIdentifier("purchased.ate.save")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

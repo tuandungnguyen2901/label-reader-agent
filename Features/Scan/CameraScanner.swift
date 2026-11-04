@@ -101,6 +101,7 @@ struct CameraScanSheet: View {
                                 .frame(maxWidth: .infinity, minHeight: 56)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Color("AccentFill"))
                         .disabled(isCapturing)
                         .accessibilityHint("Takes a photo of the label and reads it on your phone.")
                         .accessibilityIdentifier("camera.capture")

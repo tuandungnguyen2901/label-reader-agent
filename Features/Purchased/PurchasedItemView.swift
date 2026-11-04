@@ -60,6 +60,7 @@ struct PurchasedItemView: View {
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color("AccentFill"))
                 .accessibilityIdentifier("purchased.detail.ate")
 
                 logsSection

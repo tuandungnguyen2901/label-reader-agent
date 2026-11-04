@@ -111,6 +111,7 @@ struct SavedScanDetailView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .accessibilityHint("Scan the label again and see what changed.")
             .accessibilityIdentifier("shelf.detail.rescan")
         }

@@ -351,6 +351,7 @@ struct PurchasedItemCard: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .accessibilityHint("Log servings of \(item.name).")
             .accessibilityIdentifier("purchased.item.ate")
         }

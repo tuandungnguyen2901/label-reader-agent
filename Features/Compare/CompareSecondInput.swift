@@ -75,6 +75,7 @@ struct CompareSecondInput: View {
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Color("AccentFill"))
         .disabled(busy)
         .accessibilityHint("Point the camera at the second product's ingredients.")
         .accessibilityIdentifier("compare.second.camera")
@@ -192,6 +193,7 @@ struct CompareSecondInput: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(!scan.canAnalyze)
             .accessibilityIdentifier("compare.second.analyze")
         }

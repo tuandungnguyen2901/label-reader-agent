@@ -49,6 +49,7 @@ Launch arguments (Edit Scheme > Run > Arguments) used by the tests and handy for
 | `-UITestSamplePhoto` | (Debug) "Choose a photo" uses a rendered sample label, read with real Vision OCR. |
 | `-UITestCameraUnsupported` | (Debug) Act as if the camera can't be used. |
 | `-UITestSilentSpeech` | Read aloud makes no sound (for tests). |
+| `-UITestDisableAnimations` | Turns off UIKit animations so UI tests settle faster. |
 | `-AskAIFakeOpener` | Ask an AI records the URL instead of opening another app (for tests). |
 | `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL` | Launch at the largest text size. |
 
