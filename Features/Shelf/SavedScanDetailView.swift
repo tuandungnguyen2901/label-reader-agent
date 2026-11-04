@@ -17,8 +17,11 @@ struct SavedScanDetailView: View {
                 // Deleted elsewhere (for example "Delete all" in Settings) while open.
                 ContentUnavailableView("Deleted", systemImage: "trash", description: Text("This scan is gone."))
             } else if let analysis = item.analysis {
-                ResultView(analysis: analysis, avoiding: scanModel.avoiding,
-                           purchaseName: item.name, purchaseShelfItemID: item.id)
+                ResultView(
+                    analysis: analysis, avoiding: scanModel.avoiding, compareExplainer: scanModel.explainer,
+                    purchaseName: item.name, purchaseShelfItemID: item.id,
+                    compareShelfSource: CompareShelfSource(id: item.id, name: item.name)
+                )
                     .safeAreaInset(edge: .bottom) { infoBar(analysis) }
             } else {
                 ContentUnavailableView {

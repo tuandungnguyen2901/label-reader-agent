@@ -88,8 +88,40 @@ final class CompareViewModel {
         side == .first ? firstPrice : secondPrice
     }
 
+    /// The Shelf item the first product came from, so the Shelf picker can leave it out.
+    var firstShelfID: UUID?
+    /// The Shelf item picked as the second product, if any.
+    private(set) var secondShelfID: UUID?
+
+    /// The first product came from My Shelf: its saved name names it here.
+    func useFirstFromShelf(id: UUID, name: String) {
+        firstShelfID = id
+        firstName = name
+    }
+
+    /// Uses a stored result as the second product. Offline, no explainer call. The saved name names it.
+    func pickSecond(_ analysis: LabelAnalysis, name: String, shelfID: UUID? = nil) {
+        second.dismissResult()
+        secondAnalysis = analysis
+        secondName = name
+        secondShelfID = shelfID
+    }
+
+    /// Uses a saved Shelf item as the second product. False if its stored result can't be read.
+    @discardableResult
+    func pickSecond(from item: SavedScan) -> Bool {
+        guard let analysis = item.analysis else { return false }
+        pickSecond(analysis, name: item.name, shelfID: item.id)
+        return true
+    }
+
     /// Goes back to choosing the second product. The text stays so it can be edited.
     func changeSecond() {
+        if secondShelfID != nil {
+            // The name came with the picked product, so it goes with it.
+            secondName = ""
+            secondShelfID = nil
+        }
         secondAnalysis = nil
         second.dismissResult()
     }

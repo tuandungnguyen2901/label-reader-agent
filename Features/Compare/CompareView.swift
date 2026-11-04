@@ -5,6 +5,8 @@ struct CompareScreen: View {
     let first: LabelAnalysis
     let avoiding: [String]
     let explainer: any LabelExplainer
+    /// Set when the first product is a Shelf item: its saved name names it.
+    var shelfSource: CompareShelfSource? = nil
     @State private var model: CompareViewModel?
 
     var body: some View {
@@ -17,7 +19,9 @@ struct CompareScreen: View {
         }
         .onAppear {
             if model == nil {
-                model = CompareViewModel(first: first, avoiding: avoiding, explainer: explainer)
+                let model = CompareViewModel(first: first, avoiding: avoiding, explainer: explainer)
+                if let shelfSource { model.useFirstFromShelf(id: shelfSource.id, name: shelfSource.name) }
+                self.model = model
             }
         }
     }
@@ -46,7 +50,7 @@ struct CompareView: View {
                     CompareDetailsSection(model: model)
                     footer
                 } else {
-                    CompareSecondInput(scan: model.second, first: model.first)
+                    CompareSecondInput(scan: model.second, first: model.first, shelfPick: shelfPick)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,6 +68,13 @@ struct CompareView: View {
         }
         .navigationTitle("Compare")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var shelfPick: CompareSecondInput.ShelfPick {
+        let model = model
+        return CompareSecondInput.ShelfPick(excludingID: model.firstShelfID, avoiding: model.avoiding) { item in
+            model.pickSecond(from: item)
+        }
     }
 
     private func sides(_ result: CompareResult) -> some View {
@@ -381,17 +392,19 @@ struct CompareLink: View {
     let first: LabelAnalysis
     let avoiding: [String]
     let explainer: any LabelExplainer
+    /// Set when the first product is a Shelf item.
+    var shelfSource: CompareShelfSource? = nil
 
     var body: some View {
         NavigationLink {
-            CompareScreen(first: first, avoiding: avoiding, explainer: explainer)
+            CompareScreen(first: first, avoiding: avoiding, explainer: explainer, shelfSource: shelfSource)
         } label: {
             Label("Compare with another product", systemImage: "rectangle.split.2x1")
                 .font(.headline)
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .buttonStyle(.bordered)
-        .accessibilityHint("Scan, pick, or paste a second product to see which one is the better pick.")
+        .accessibilityHint("Scan, pick, paste, or choose from My Shelf a second product to see which one is the better pick.")
         .accessibilityIdentifier("compare.open")
     }
 }

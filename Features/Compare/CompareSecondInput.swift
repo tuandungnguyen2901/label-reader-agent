@@ -5,8 +5,18 @@ import SwiftUI
 struct CompareSecondInput: View {
     @Bindable var scan: ScanViewModel
     let first: LabelAnalysis
+    /// When set, the other product can also be picked from My Shelf. The id is left out of the list.
+    var shelfPick: ShelfPick? = nil
     @FocusState private var editorFocused: Bool
     @State private var photoItem: PhotosPickerItem?
+    @State private var isPickingFromShelf = false
+
+    /// Picking the other product from My Shelf.
+    struct ShelfPick {
+        var excludingID: UUID?
+        var avoiding: [String]
+        var onPick: (SavedScan) -> Void
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -28,6 +38,7 @@ struct CompareSecondInput: View {
                     .accessibilityIdentifier("compare.second.cameraNotice")
             }
             photoButton
+            shelfButton
             editor
             if let message = scan.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle")
@@ -38,6 +49,11 @@ struct CompareSecondInput: View {
                     .accessibilityIdentifier("compare.second.error")
             }
             analyzeButton
+        }
+        .sheet(isPresented: $isPickingFromShelf) {
+            if let shelfPick {
+                CompareShelfPicker(excludingID: shelfPick.excludingID, avoiding: shelfPick.avoiding, onPick: shelfPick.onPick)
+            }
         }
         .fullScreenCover(isPresented: $scan.isShowingCamera) {
             CameraScanSheet { image in
@@ -98,6 +114,24 @@ struct CompareSecondInput: View {
             editorFocused = false
             photoItem = nil
             scan.readPhoto { try await item.loadTransferable(type: Data.self) }
+        }
+    }
+
+    @ViewBuilder
+    private var shelfButton: some View {
+        if shelfPick != nil {
+            Button {
+                editorFocused = false
+                isPickingFromShelf = true
+            } label: {
+                Label("Pick from My Shelf", systemImage: "books.vertical")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.bordered)
+            .disabled(busy)
+            .accessibilityHint("Uses a product you saved before. No new scan needed.")
+            .accessibilityIdentifier("compare.second.shelf")
         }
     }
 
