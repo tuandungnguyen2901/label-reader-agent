@@ -44,13 +44,17 @@ final class ScanFlowUITests: XCTestCase {
 
         let paste = app.buttons["scan.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10))
-        paste.tap()
-        allowPasteIfAsked()
-
         let editor = app.textViews["scan.labelText"]
         let pasted = NSPredicate(format: "value CONTAINS[c] 'sodium nitrite'")
-        expectation(for: pasted, evaluatedWith: editor)
-        waitForExpectations(timeout: 10)
+        // The clipboard and the "Allow Paste" prompt can be slow right after a clean install, so try twice.
+        var gotText = false
+        for _ in 0..<2 where !gotText {
+            paste.tap()
+            allowPasteIfAsked()
+            let expectation = XCTNSPredicateExpectation(predicate: pasted, object: editor)
+            gotText = XCTWaiter().wait(for: [expectation], timeout: 8) == .completed
+        }
+        XCTAssertTrue(gotText, "Paste puts the clipboard text in the editor")
 
         app.buttons["scan.analyze"].tap()
         XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 10))
@@ -83,7 +87,7 @@ final class ScanFlowUITests: XCTestCase {
     private func allowPasteIfAsked() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow Paste"]
-        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
     }
 
     private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval = 5) -> Bool {

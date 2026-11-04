@@ -12,7 +12,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 7. Photo library pick + Vision OCR flow
 - [x] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
 - [x] 9. UI test: paste text → result → toggle filter
-- [ ] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
+- [x] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
 - [ ] 11. Read aloud (AVSpeechSynthesizer) on result
 - [ ] 12. CompareEngine (deterministic, no network) + unit tests: every rule, ties, both-avoided, mismatched units, missing prices
 - [ ] 13. Compare UI: second product via scan/pick/paste, side by side/stacked, Better pick + reasons, per-side summary, prices + unit price + Worth it verdict, footer
@@ -124,6 +124,19 @@ Spec: PROMPT.md. One task per run, highest priority first.
   No app code changed. 107 unit + 5 UI tests pass on iPhone 16 (iOS 26.3) with zero compiler warnings.
   The UI test drove the flow in the simulator.
   **Next:** Task 10 (Settings: A-/A+ text size control, privacy note, explainer config).
+- Run 10 (2026-11-04): Task 10 done. The app now has tabs: Scan and Settings (Shelf joins later).
+  `Features/Settings/TextSize.swift`: the A- / A+ step (-3...+5, `@AppStorage("textSize.step")`) is added on top
+  of the system Dynamic Type size and clamped to real sizes. `.appTextSize()` applies it once at the root, and
+  `\.systemDynamicTypeSize` keeps the pre-step size so the buttons can disable at the limits. `SettingsView` has
+  A- / size / A+ (48pt, stacks when it doesn't fit), "Back to standard", an Explanations section (status line,
+  "Sample answers (offline)" toggle = demo mode, proxy URL field + Save, https only), and a 3-line privacy note.
+  `ExplainerSettings` saves and validates, then swaps `ScanViewModel.explainer` right away (now a var).
+  13 new unit tests (TextSizeTests, ExplainerSettingsTests) + `SettingsUITests.testTextSizeControlPersists`
+  (A+ twice, relaunch, still 2 steps larger, A-, reset). Made the paste UI test try Paste twice; after a clean
+  install the clipboard/"Allow Paste" can be slow, and it failed once that way. 119 unit + 7 UI tests pass on
+  iPhone 16 (iOS 26.3) after a clean build, zero compiler warnings. Checked by screenshot in the simulator
+  (temporary UI test, not committed): Settings at default and AccessibilityXXXL, Scan at +2 steps.
+  **Next:** Task 11 (Read aloud).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
@@ -155,6 +168,9 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - Result filter uses custom buttons with ids `result.filter.all` / `result.filter.worthKnowing` (labels "All (n)" /
   "Worth knowing (n)"). Cards use `result.card.<position>` and `.header`. `ResultView(analysis:avoiding:)`, where
   `avoiding` defaults to [], so callers in other streams still compile.
+
+- Never pass `-textSize.step` (or any @AppStorage key) as a UI test launch argument: the argument domain overrides
+  what the app writes, so the setting looks stuck. Reset through the UI instead.
 
 ## Blocked: needs human
 - Deploy the backend proxy and provide its https URL (set Info.plist `LRProxyURL` or enter it in Settings). Until then

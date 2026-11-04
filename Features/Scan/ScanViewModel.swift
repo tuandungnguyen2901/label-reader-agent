@@ -36,7 +36,8 @@ final class ScanViewModel {
     /// Shown when the user taps Scan but the camera can't be used (simulator, no permission).
     private(set) var cameraNotice: String?
 
-    private let explainer: any LabelExplainer
+    /// Swapped when the explainer settings change. The next request uses the new one.
+    var explainer: any LabelExplainer
     private let recognizer: any TextRecognizer
     private let defaults: UserDefaults
     private let cameraStatus: @MainActor () -> CameraScanStatus
