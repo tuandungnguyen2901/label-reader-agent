@@ -109,6 +109,29 @@ Word limits are enforced by the prompt, not by the app. The app doesn't truncate
 - Unknown extra keys are ignored.
 - **Invalid**: no JSON object in the body, or neither a `headline` nor any ingredient. This triggers the retry.
 
+### Optional `nutrition` (Purchased)
+
+The answer may include a `nutrition` object with numbers **printed on the label**. Never estimate: leave out
+anything the label doesn't state. The app treats a missing field as unknown, never as 0.
+
+```json
+"nutrition": {
+  "servingsPerPack": 4,
+  "servingSize": "1 bar (40 g)",
+  "addedSugarG": 10,
+  "sodiumMg": 200,
+  "saturatedFatG": 1.5,
+  "caffeineMg": 0,
+  "statedAdditives": [{ "additive": "aspartame", "mgPerServing": 180 }]
+}
+```
+
+- Every field is optional. Numbers may be JSON numbers or strings with a unit (`"0.2 g"` is read as 200 mg for
+  `sodiumMg`). Negative, unreadable, `"<1 g"`-style, or unknown-unit values become unknown.
+- `statedAdditives` only when the label prints an amount (rare). Entries without a name or amount are skipped.
+- A missing, malformed, or empty `nutrition` object is ignored; it never makes the analysis invalid.
+- If your proxy uses a strict JSON schema, add `nutrition` as an optional property so it isn't stripped.
+
 ## Retry, timeouts and errors
 
 - **Timeout:** 30 seconds per request (`URLRequest.timeoutInterval`). Keep the proxy, including the Claude

@@ -23,7 +23,9 @@ struct MockExplainer: LabelExplainer {
         guard !request.labelText.isEmpty else { throw ExplainerError.emptyLabel }
         let names = Self.splitIngredients(request.labelText)
         guard !names.isEmpty else { throw ExplainerError.emptyLabel }
-        return Self.analysis(for: names, avoiding: request.avoiding)
+        var result = Self.analysis(for: names, avoiding: request.avoiding)
+        result.nutrition = MockNutrition.extract(from: request.labelText)
+        return result
     }
 
     // MARK: - Building the result
@@ -239,5 +241,56 @@ enum MockFixtures {
             needItWhy: "Part of the recipe",
             flag: .ok
         )
+    }
+}
+
+// MARK: - Nutrition facts
+
+/// Reads nutrition numbers that are actually printed in the text, the way the real explainer is asked to.
+/// Nothing is estimated: a nutrient that isn't written with a number stays nil.
+///
+/// Example: "Nutrition: servings per pack 4, serving size 1 bar (40 g), added sugars 10 g, sodium 200 mg.
+/// Ingredients: oats, sugar"
+enum MockNutrition {
+    static func extract(from text: String, limits: ReferenceLimits = .bundled) -> NutritionFacts? {
+        let amount = #"([0-9][0-9.,]*)\s*(mcg|µg|mg|g)\b"#
+        var facts = NutritionFacts()
+        if let raw = firstMatch(#"servings?\s+per\s+(?:pack|package|container)\s*:?\s*(?:about\s*)?([0-9]+(?:[.,][0-9]+)?)"#, in: text)?.first {
+            facts.servingsPerPack = NutrientAmountParser.number(raw).flatMap { $0 > 0 ? $0 : nil }
+        }
+        if let raw = firstMatch(#"serving\s+size\s*:?\s*([^,;\n]+)"#, in: text)?.first {
+            let size = raw.trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            facts.servingSize = size.isEmpty ? nil : size
+        }
+        let patterns: [(Nutrient, String)] = [
+            (.addedSugar, #"added\s+sugars?\s*:?\s*"# + amount),
+            (.sodium, #"sodium\s*:?\s*"# + amount),
+            (.saturatedFat, #"sat(?:urated|\.)?\s*fat\s*:?\s*"# + amount),
+            (.caffeine, #"caffeine\s*:?\s*"# + amount),
+        ]
+        for (nutrient, pattern) in patterns {
+            guard let groups = firstMatch(pattern, in: text), groups.count == 2 else { continue }
+            facts.setAmount(NutrientAmountParser.amount(groups[0] + " " + groups[1], in: nutrient.unit), for: nutrient)
+        }
+        for limit in limits.additives {
+            for alias in limit.aliases {
+                let escaped = NSRegularExpression.escapedPattern(for: alias)
+                guard let groups = firstMatch(escaped + #"\s*:?\s*"# + amount, in: text), groups.count == 2,
+                      let mg = NutrientAmountParser.amount(groups[0] + " " + groups[1], in: .mg) else { continue }
+                facts.statedAdditives.append(StatedAdditiveAmount(additiveID: limit.id, mgPerServing: mg))
+                break
+            }
+        }
+        return facts.isEmpty ? nil : facts
+    }
+
+    /// Capture groups of the first case-insensitive match.
+    private static func firstMatch(_ pattern: String, in text: String) -> [String]? {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        guard let match = regex.firstMatch(in: text, range: range) else { return nil }
+        return (1..<match.numberOfRanges).compactMap { index in
+            Range(match.range(at: index), in: text).map { String(text[$0]) }
+        }
     }
 }

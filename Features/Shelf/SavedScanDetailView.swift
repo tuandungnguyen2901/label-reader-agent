@@ -19,6 +19,7 @@ struct SavedScanDetailView: View {
             } else if let analysis = item.analysis {
                 ResultView(
                     analysis: analysis, avoiding: scanModel.avoiding, compareExplainer: scanModel.explainer,
+                    purchaseName: item.name, purchaseShelfItemID: item.id,
                     compareShelfSource: CompareShelfSource(id: item.id, name: item.name)
                 )
                     .safeAreaInset(edge: .bottom) { infoBar(analysis) }

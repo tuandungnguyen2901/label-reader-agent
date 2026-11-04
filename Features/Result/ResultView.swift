@@ -7,6 +7,10 @@ struct ResultView: View {
     var avoiding: [String] = []
     /// When set, shows "Compare" so the user can pick a second product. Nil hides it.
     var compareExplainer: (any LabelExplainer)? = nil
+    /// When set, shows "I bought this" with this product name. Nil hides it.
+    var purchaseName: String? = nil
+    /// The My Shelf item this result came from, so buying it twice adds a package.
+    var purchaseShelfItemID: UUID? = nil
     /// Set when this result is a Shelf item, so Compare uses its saved name.
     var compareShelfSource: CompareShelfSource? = nil
 
@@ -20,6 +24,9 @@ struct ResultView: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 AskMoreButton(topic: "this product", prompt: AskAIPromptBuilder().prompt(for: analysis), accessibilityID: "result.askMore")
+                if let purchaseName {
+                    BoughtThisButton(name: purchaseName, analysis: analysis, shelfItemID: purchaseShelfItemID)
+                }
                 if !analysis.allergens.isEmpty {
                     allergenSection
                 }

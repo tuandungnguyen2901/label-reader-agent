@@ -145,17 +145,27 @@ struct LabelAnalysis: Codable, Equatable, Sendable {
     var verdict: Verdict
     var allergens: [String]
     var ingredients: [Ingredient]
+    /// Nutrition facts printed on the label. Nil when the label (or the answer) has none: unknown, never 0.
+    var nutrition: NutritionFacts?
 
-    init(headline: String, summary: String, verdict: Verdict, allergens: [String], ingredients: [Ingredient]) {
+    init(
+        headline: String,
+        summary: String,
+        verdict: Verdict,
+        allergens: [String],
+        ingredients: [Ingredient],
+        nutrition: NutritionFacts? = nil
+    ) {
         self.headline = headline
         self.summary = summary
         self.verdict = verdict
         self.allergens = allergens
         self.ingredients = ingredients
+        self.nutrition = nutrition
     }
 
     enum CodingKeys: String, CodingKey {
-        case headline, summary, verdict, allergens, ingredients
+        case headline, summary, verdict, allergens, ingredients, nutrition
     }
 
     init(from decoder: Decoder) throws {
@@ -177,6 +187,10 @@ struct LabelAnalysis: Codable, Equatable, Sendable {
             copy.position = index
             return copy
         }
+
+        // Optional. A malformed or empty block is treated as missing, so it never breaks the result.
+        let facts = (try? c.decodeIfPresent(NutritionFacts.self, forKey: .nutrition)) ?? nil
+        nutrition = (facts?.isEmpty ?? true) ? nil : facts
 
         // With no headline and no ingredients, there's nothing to show. Treat it as invalid.
         if headline.isEmpty && ingredients.isEmpty {
