@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Top-level tabs: Scan, My Shelf, and Settings.
+/// Top-level tabs: Scan, My Shelf, Purchased, and Settings.
 struct RootView: View {
     @State private var scanModel = ScanViewModel(explainer: ExplainerConfig.resolve().makeExplainer())
     @State private var explainerSettings: ExplainerSettings?
@@ -18,6 +18,11 @@ struct RootView: View {
                 ShelfView(scanModel: scanModel)
             }
             .tabItem { Label("My Shelf", systemImage: "books.vertical") }
+
+            NavigationStack {
+                PurchasedView()
+            }
+            .tabItem { Label("Purchased", systemImage: "cart") }
 
             NavigationStack {
                 if let explainerSettings {
@@ -45,5 +50,5 @@ struct RootView: View {
 
 #Preview {
     RootView()
-        .modelContainer(for: SavedScan.self, inMemory: true)
+        .modelContainer(for: [SavedScan.self, PurchasedItem.self, ServingLog.self], inMemory: true)
 }
