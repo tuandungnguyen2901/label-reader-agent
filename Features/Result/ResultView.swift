@@ -15,6 +15,7 @@ struct ResultView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                AskMoreButton(topic: "this product", prompt: AskAIPromptBuilder().prompt(for: analysis), accessibilityID: "result.askMore")
                 if !analysis.allergens.isEmpty {
                     allergenSection
                 }
@@ -119,7 +120,8 @@ struct ResultView: View {
                     IngredientCard(
                         ingredient: ingredient,
                         isExpanded: !collapsed.contains(ingredient.id),
-                        toggle: { toggle(ingredient.id) }
+                        toggle: { toggle(ingredient.id) },
+                        askPrompt: AskAIPromptBuilder().prompt(for: ingredient, in: analysis)
                     )
                 }
             }
@@ -183,6 +185,8 @@ struct IngredientCard: View {
     let ingredient: Ingredient
     let isExpanded: Bool
     let toggle: () -> Void
+    /// Prompt for the "Ask more" button. Nil hides the button.
+    var askPrompt: String? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Side by side normally; stacked at accessibility sizes so words never break mid-word.
@@ -237,6 +241,10 @@ struct IngredientCard: View {
                 row(title: "What it does", text: ingredient.whatItDoes)
                 row(title: "In your body", text: ingredient.inYourBody)
                 needIt
+                if let askPrompt {
+                    AskMoreButton(topic: ingredient.name, prompt: askPrompt,
+                                  accessibilityID: "result.card.\(ingredient.position).askMore")
+                }
             }
         }
         .padding(14)
