@@ -8,12 +8,26 @@ Keep working until every item in the Definition of Done is true.
 2. Pick the single highest-priority unfinished task. Do only that task.
 3. Build and test it:
    xcodebuild -scheme LabelReader -destination 'platform=iOS Simulator,name=iPhone 16' build test
+   Before marking a task done, also run the tests on the oldest supported device:
+   xcodebuild -scheme LabelReader -destination 'platform=iOS Simulator,name=iPhone 11' test
+   (`xcrun simctl list devices available` shows which iOS versions are installed;
+   if an iOS 17 iPhone 11 simulator exists, use it via OS=17.x in the destination.)
 4. If the build or tests fail, fix them before doing anything else.
 5. Update PROGRESS.md: what you did, what's next, any blockers or decisions.
 6. git commit with a clear message.
 7. If the Definition of Done is fully met and verified, create a file named DONE
    containing a short summary. Otherwise stop and let the next run continue.
 Never mark a task done unless it builds, its tests pass, and you ran it in the simulator.
+
+# Device support
+- Deployment target: iOS 17.0 (IPHONEOS_DEPLOYMENT_TARGET = 17.0). Supports iPhone 11
+  and newer. Build with the latest SDK, but any API newer than iOS 17 must be behind
+  `if #available` with an iOS 17 fallback.
+- Layout must work on the smallest supported screens (iPhone SE 2nd gen / iPhone 11)
+  as well as Pro Max. No fixed heights that clip at large Dynamic Type sizes.
+- Camera scan: check `DataScannerViewController.isSupported && .isAvailable`; if not,
+  fall back to photo pick + Vision OCR (VNRecognizeTextRequest). The simulator has
+  no camera, so the scan flow must degrade gracefully there too.
 
 # Product spec
 - Input: camera scan (VisionKit DataScanner or VNRecognizeTextRequest), photo
@@ -52,6 +66,8 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
 
 # Definition of Done
 - [ ] Project builds with zero warnings on the latest stable Xcode.
+- [ ] Deployment target is iOS 17.0; unit + UI tests pass on an iPhone 11 simulator
+      (on iOS 17 if that runtime is installed) and on iPhone 16.
 - [ ] Scan, photo, and paste flows all work in the simulator with MockExplainer.
 - [ ] Result screen shows every field above, with filter and verdict.
 - [ ] Unit tests: JSON decoding (valid, partial, malformed), view-model states,
