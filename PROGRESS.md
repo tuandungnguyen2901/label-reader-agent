@@ -14,9 +14,9 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 9. UI test: paste text → result → toggle filter
 - [x] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
 - [ ] 11. Read aloud (AVSpeechSynthesizer) on result
-- [ ] 12. CompareEngine (deterministic, no network) + unit tests: every rule, ties, both-avoided, mismatched units, missing prices
-- [ ] 13. Compare UI: second product via scan/pick/paste, side by side/stacked, Better pick + reasons, per-side summary, prices + unit price + Worth it verdict, footer
-- [ ] 14. Compare UI test: compare two pasted labels → see better pick
+- [x] 12. CompareEngine (deterministic, no network) + unit tests: every rule, ties, both-avoided, mismatched units, missing prices
+- [x] 13. Compare UI: second product via scan/pick/paste, side by side/stacked, Better pick + reasons, per-side summary, prices + unit price + Worth it verdict, footer
+- [x] 14. Compare UI test: compare two pasted labels → see better pick
 - [ ] 20. My Shelf storage: SwiftData `SavedScan` (label text, result JSON, date, editable name, pinned); auto-save every result; unit tests
 - [ ] 21. Shelf tab UI: newest first, search by name/ingredient, pin staples, swipe to delete, "Delete all" in Settings, offline re-open with "Scanned <date>", >30 days "Rescan to check the recipe"
 - [ ] 22. `ScanDiff` (deterministic "What changed": added/removed ingredients, allergen + flag changes first) + unit tests; Rescan flow on a saved item
@@ -139,6 +139,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
   **Next:** Task 11 (Read aloud).
 
 - Review 2026-11-04: merged askai (tasks 25 26). Ask an AI: prompt builder + URL config, Ask more sheet on result and cards with preview, prefill or copy+open, share sheet; unit + UI tests Build, all tests and launch passed on iPhone 16, zero warnings.
+
+- Review 2026-11-04: merged compare (tasks 12 13 14). CompareEngine with unit tests, Compare screen from a result (scan/photo/paste second product, answer + reasons, side by side or stacked, optional prices), Compare UI test Build, all tests and launch passed on iPhone 16, zero warnings.
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
