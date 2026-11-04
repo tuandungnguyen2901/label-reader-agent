@@ -52,4 +52,22 @@ final class ScanFlowUITests: XCTestCase {
         let text = (editor.value as? String ?? "").lowercased()
         XCTAssertTrue(text.contains("sugar"), text)
     }
+
+    /// The simulator has no camera: Scan shows a short notice and the photo and paste paths still work.
+    @MainActor
+    func testCameraScanFallsBackInSimulator() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UseMockExplainer", "-UITestCameraUnsupported"]
+        app.launch()
+
+        let camera = app.buttons["scan.camera"]
+        XCTAssertTrue(camera.waitForExistence(timeout: 10))
+        camera.tap()
+
+        let notice = app.descendants(matching: .any)["scan.cameraNotice"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["camera.capture"].exists, "No camera sheet without a camera")
+        XCTAssertTrue(app.buttons["scan.photo"].isHittable)
+        XCTAssertTrue(app.textViews["scan.labelText"].exists)
+    }
 }

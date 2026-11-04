@@ -10,7 +10,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
 - [x] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
 - [x] 7. Photo library pick + Vision OCR flow
-- [ ] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
+- [x] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
 - [ ] 9. UI test: paste text → result → toggle filter
 - [ ] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
 - [ ] 11. Read aloud (AVSpeechSynthesizer) on result
@@ -103,6 +103,19 @@ Spec: PROMPT.md. One task per run, highest priority first.
   102 unit + 3 UI tests pass on iPhone 16 (iOS 26.3) with zero compiler warnings. Checked the Scan screen in the
   simulator by screenshot. From now on, tests run on the iPhone 16 simulator only (spec change).
   **Next:** Task 8 (Camera scan: DataScanner when supported/available, fallback in simulator).
+- Run 8 (2026-11-04): Task 8 done. `Features/Scan/CameraScanner.swift` has `CameraScanStatus`
+  (available / unsupported / notAllowed, from `DataScannerViewController.isSupported && .isAvailable`, each with a
+  short notice), `DataScannerRepresentable` (live text highlighting, pinch to zoom), and `CameraScanSheet`
+  (full screen, Capture 56pt, Cancel). Capture takes a still with `capturePhoto()`, and that still goes through the
+  same on-device Vision OCR + cleanup as a picked photo (`ScanViewModel.readCapturedImage`, which shares
+  `startReading` with `readPhoto`). Recognized-item order from DataScanner isn't reading order, so the still + Vision
+  path is more reliable. The Scan screen has "Scan with camera" (id `scan.camera`) above "Choose a photo". When the
+  camera can't be used, it shows a notice (`scan.cameraNotice`) that points to photo/paste, or to Settings if
+  permission is off. The camera status is injected into the view model for tests. The DEBUG launch arg
+  `-UITestCameraUnsupported` forces the fallback. 5 new view-model tests + UI test `testCameraScanFallsBackInSimulator`.
+  107 unit + 4 UI tests pass on iPhone 16 (iOS 26.3) with zero compiler warnings. Checked the Scan screen by
+  screenshot in the simulator. The live camera path needs a real device (listed under Blocked).
+  **Next:** Task 9 (UI test: paste text → result → toggle filter).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
@@ -138,3 +151,5 @@ Spec: PROMPT.md. One task per run, highest priority first.
 ## Blocked: needs human
 - Deploy the backend proxy and provide its https URL (set Info.plist `LRProxyURL` or enter it in Settings). Until then
   the app uses MockExplainer.
+- Try the live camera scan (DataScanner → Capture → result) on a real iPhone. The simulator has no camera, so only
+  the fallback is tested there.

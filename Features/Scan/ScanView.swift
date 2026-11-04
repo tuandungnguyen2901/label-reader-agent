@@ -12,7 +12,13 @@ struct ScanView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                photoButton
+                VStack(alignment: .leading, spacing: 12) {
+                    cameraButton
+                    if let notice = model.cameraNotice {
+                        cameraNoticeView(notice)
+                    }
+                    photoButton
+                }
                 labelSection
                 avoidingSection
                 if let message = model.errorMessage {
@@ -30,6 +36,12 @@ struct ScanView: View {
                 Button("Done") { focused = nil }
             }
         }
+        .fullScreenCover(isPresented: $model.isShowingCamera) {
+            CameraScanSheet { image in
+                focused = nil
+                model.readCapturedImage(image)
+            }
+        }
         .navigationDestination(isPresented: resultPresented) {
             if let analysis = model.analysis {
                 ResultView(analysis: analysis, avoiding: model.avoiding)
@@ -42,6 +54,30 @@ struct ScanView: View {
             get: { model.analysis != nil },
             set: { if !$0 { model.dismissResult() } }
         )
+    }
+
+    private var cameraButton: some View {
+        Button {
+            focused = nil
+            model.startCameraScan()
+        } label: {
+            Label("Scan with camera", systemImage: "camera.viewfinder")
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(model.isReadingPhoto || model.isLoading)
+        .accessibilityHint("Point the camera at the ingredients. The photo stays on your phone.")
+        .accessibilityIdentifier("scan.camera")
+    }
+
+    private func cameraNoticeView(_ notice: String) -> some View {
+        Label(notice, systemImage: "info.circle")
+            .font(.callout)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityIdentifier("scan.cameraNotice")
     }
 
     @ViewBuilder

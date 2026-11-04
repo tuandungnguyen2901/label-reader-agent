@@ -31,21 +31,28 @@ final class ScanViewModel {
     private(set) var isReadingPhoto = false
     /// Every readable line from the last photo, Nutrition Facts included. Nil for typed or pasted text.
     private(set) var photoFullText: String?
+    /// True while the live camera sheet is up.
+    var isShowingCamera = false
+    /// Shown when the user taps Scan but the camera can't be used (simulator, no permission).
+    private(set) var cameraNotice: String?
 
     private let explainer: any LabelExplainer
     private let recognizer: any TextRecognizer
     private let defaults: UserDefaults
+    private let cameraStatus: @MainActor () -> CameraScanStatus
     private var task: Task<Void, Never>?
     private var generation = 0
 
     init(
         explainer: any LabelExplainer,
         recognizer: any TextRecognizer = VisionTextRecognizer(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        cameraStatus: @escaping @MainActor () -> CameraScanStatus = { CameraScanStatus.current }
     ) {
         self.explainer = explainer
         self.recognizer = recognizer
         self.defaults = defaults
+        self.cameraStatus = cameraStatus
         self.avoidingText = defaults.string(forKey: Self.avoidingDefaultsKey) ?? ""
     }
 
@@ -116,7 +123,28 @@ final class ScanViewModel {
     /// `load` returns the image data (nil if the photo couldn't be loaded). Only the extracted text is ever sent on.
     @discardableResult
     func readPhoto(_ load: @escaping @Sendable () async throws -> Data?) -> Task<Void, Never> {
+        startReading {
+            guard let data = try await load(), let image = UIImage(data: data) else { throw OCRError.unreadableImage }
+            return image
+        }
+    }
+
+    /// Opens the live camera when it can be used. Otherwise shows a short notice that points to photo or paste.
+    func startCameraScan() {
+        let status = cameraStatus()
+        cameraNotice = status.notice
+        isShowingCamera = status == .available
+    }
+
+    /// Reads a photo captured by the live camera, on device, then explains it.
+    @discardableResult
+    func readCapturedImage(_ image: UIImage) -> Task<Void, Never> {
+        startReading { image }
+    }
+
+    private func startReading(_ load: @escaping @Sendable () async throws -> UIImage) -> Task<Void, Never> {
         task?.cancel()
+        cameraNotice = nil
         generation += 1
         let myGeneration = generation
         state = .idle
@@ -149,12 +177,12 @@ final class ScanViewModel {
         return newTask
     }
 
-    /// Photo data → cleaned label text, off the main actor.
+    /// Photo → cleaned label text, off the main actor.
     private nonisolated static func recognize(
-        load: @Sendable () async throws -> Data?,
+        load: @Sendable () async throws -> UIImage,
         with recognizer: any TextRecognizer
     ) async throws -> CleanedLabel {
-        guard let data = try await load(), let image = UIImage(data: data) else { throw OCRError.unreadableImage }
+        let image = try await load()
         try Task.checkCancellation()
         return try await recognizer.readLabel(from: image)
     }

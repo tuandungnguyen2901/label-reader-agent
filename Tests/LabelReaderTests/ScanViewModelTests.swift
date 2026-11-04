@@ -266,4 +266,47 @@ final class ScanViewModelTests: XCTestCase {
         XCTAssertTrue(names.contains("sugar"), "got \(names) from \(vm.labelText)")
         XCTAssertTrue(names.contains("salt"), "got \(names)")
     }
+
+    // MARK: - Camera
+
+    func testCameraOpensWhenAvailable() {
+        let vm = ScanViewModel(explainer: MockExplainer(), defaults: defaults, cameraStatus: { .available })
+        vm.startCameraScan()
+        XCTAssertTrue(vm.isShowingCamera)
+        XCTAssertNil(vm.cameraNotice)
+    }
+
+    func testCameraUnsupportedShowsNoticeAndStaysOnForm() {
+        let vm = ScanViewModel(explainer: MockExplainer(), defaults: defaults, cameraStatus: { .unsupported })
+        vm.startCameraScan()
+        XCTAssertFalse(vm.isShowingCamera)
+        XCTAssertEqual(vm.cameraNotice, CameraScanStatus.unsupported.notice)
+        XCTAssertTrue(vm.cameraNotice?.contains("photo") == true, "Points to the photo fallback")
+        XCTAssertEqual(vm.state, .idle)
+    }
+
+    func testCameraNotAllowedPointsToSettings() {
+        let vm = ScanViewModel(explainer: MockExplainer(), defaults: defaults, cameraStatus: { .notAllowed })
+        vm.startCameraScan()
+        XCTAssertFalse(vm.isShowingCamera)
+        XCTAssertTrue(vm.cameraNotice?.contains("Settings") == true)
+    }
+
+    func testSimulatorReportsCameraUnsupported() {
+        #if targetEnvironment(simulator)
+        XCTAssertEqual(CameraScanStatus.current, .unsupported)
+        #endif
+    }
+
+    func testCapturedImageIsReadAndExplainedAndClearsNotice() async {
+        let vm = ScanViewModel(
+            explainer: MockExplainer(), recognizer: StubTextRecognizer(lines: ["Ingredients: oats, honey."]),
+            defaults: defaults, cameraStatus: { .notAllowed })
+        vm.startCameraScan()
+        XCTAssertNotNil(vm.cameraNotice)
+        let image = UIImage(data: Self.tinyPNG)!
+        await vm.readCapturedImage(image).value
+        XCTAssertNil(vm.cameraNotice)
+        XCTAssertEqual(vm.analysis?.ingredients.map(\.name.localizedLowercase), ["oats", "honey"])
+    }
 }
