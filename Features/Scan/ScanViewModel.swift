@@ -36,6 +36,9 @@ final class ScanViewModel {
     /// Shown when the user taps Scan but the camera can't be used (simulator, no permission).
     private(set) var cameraNotice: String?
 
+    /// Called with the explained label text and its result each time a new result arrives (Shelf auto-save).
+    var onResult: ((String, LabelAnalysis) -> Void)?
+
     /// Swapped when the explainer settings change. The next request uses the new one.
     var explainer: any LabelExplainer
     private let recognizer: any TextRecognizer
@@ -114,6 +117,7 @@ final class ScanViewModel {
             }
             guard let self, self.generation == myGeneration, !Task.isCancelled else { return }
             self.state = outcome
+            if case .result(let analysis) = outcome { self.onResult?(request.labelText, analysis) }
         }
         task = newTask
         return newTask
