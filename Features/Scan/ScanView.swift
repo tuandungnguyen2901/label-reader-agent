@@ -29,7 +29,7 @@ struct ScanView: View {
         }
         .navigationDestination(isPresented: resultPresented) {
             if let analysis = model.analysis {
-                ResultView(analysis: analysis)
+                ResultView(analysis: analysis, avoiding: model.avoiding)
             }
         }
     }

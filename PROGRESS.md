@@ -8,7 +8,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 3. Services: `LabelExplainer` protocol, `MockExplainer` (fixtures), `ClaudeProxyExplainer` (URL from config, strict JSON, retry once on invalid JSON, friendly errors) + unit tests with stubbed URLProtocol
 - [x] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
 - [x] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
-- [ ] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
+- [x] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
 - [ ] 7. Photo library pick + Vision OCR flow
 - [ ] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
 - [ ] 9. UI test: paste text → result → toggle filter
@@ -78,6 +78,20 @@ Spec: PROMPT.md. One task per run, highest priority first.
   All 98 unit tests + 2 UI tests pass on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings. Checked
   the Scan screen in the simulator by screenshot.
   **Next:** Task 6 (Result screen).
+- Run 6 (2026-11-04): Task 6 done. `Features/Result/ResultView.swift` shows the headline, a verdict badge (icon + word +
+  tint, so color is never the only signal), the summary, and allergen chips in a wrapping `FlowLayout`. Chips that
+  match the avoid list get a hand icon, "· avoiding", and a red border. Next come the All / Worth knowing filter
+  (with counts) and one card per ingredient in label order: name + descriptor, flag badge + flag note, What it does,
+  In your body, and a Need it? Yes/No badge + why. Cards start open, and tapping the header collapses one. Reduce Motion
+  turns animations off. At accessibility text sizes, the card header, Need it row, and filter buttons stack so words
+  never break mid-word. The filter is two custom 48pt buttons, not a segmented control, so it scales with Dynamic Type.
+  `ResultFilter` holds the filter logic plus the words and icons for verdicts and flags. `Models/AvoidMatcher.swift`
+  matches allergens to the avoid list by word, with plurals and filler words handled. Compare and Shelf can reuse it.
+  10 new tests (ResultFilterTests, AvoidMatcherTests). Unit suite: 95 tests (the run 5 log said 98, but the real
+  count then was 85). 95 unit + 2 UI tests pass on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings.
+  Checked by screenshot in the simulator (temporary UI test, not committed), in light mode at default size and in
+  dark mode at AccessibilityXXXL.
+  **Next:** Task 7 (Photo library pick + Vision OCR flow).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
@@ -105,6 +119,10 @@ Spec: PROMPT.md. One task per run, highest priority first.
   keeps its hyphen ("hydro-genated"), because a real hyphen ("high-fructose") looks the same. "Contains" counts as an
   allergen statement only with a colon or at the start of a line, and not as "contains 2% or less of", which is
   still part of the ingredient list.
+
+- Result filter uses custom buttons with ids `result.filter.all` / `result.filter.worthKnowing` (labels "All (n)" /
+  "Worth knowing (n)"). Cards use `result.card.<position>` and `.header`. `ResultView(analysis:avoiding:)`, where
+  `avoiding` defaults to [], so callers in other streams still compile.
 
 ## Blocked: needs human
 - Deploy the backend proxy and provide its https URL (set Info.plist `LRProxyURL` or enter it in Settings). Until then
