@@ -6,7 +6,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 1. Project scaffold: Xcode project (iOS 17.0 target), folders App/, Features/{Scan,Result,Settings}/, Services/, Models/, Tests/; shared `LabelReader` scheme; placeholder unit + UI test passing on iPhone 16 and iPhone 11
 - [x] 2. Models: Codable `LabelAnalysis` (headline, summary, verdict, allergens, ingredients w/ descriptor, whatItDoes, inYourBody, needIt+why, flag+note); defensive decoding + unit tests (valid, partial, malformed)
 - [x] 3. Services: `LabelExplainer` protocol, `MockExplainer` (fixtures), `ClaudeProxyExplainer` (URL from config, strict JSON, retry once on invalid JSON, friendly errors) + unit tests with stubbed URLProtocol
-- [ ] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
+- [x] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
 - [ ] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
 - [ ] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
 - [ ] 7. Photo library pick + Vision OCR flow
@@ -56,6 +56,17 @@ Spec: PROMPT.md. One task per run, highest priority first.
   All 48 unit tests + 1 UI test pass on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings. The app still
   launches in the simulator.
   **Next:** Task 4 (OCRTextCleaner + Vision OCR service).
+- Run 4 (2026-11-04): Task 4 done. `Services/OCRTextCleaner.swift` turns raw OCR lines into a `CleanedLabel`
+  with `ingredientText` (ready to explain) and `fullText` (every readable line, Nutrition Facts kept for Purchased).
+  The cleaner normalizes Unicode (bullets, dashes, quotes, ligatures, NBSP) and drops noise lines with fewer than 2 letters.
+  It starts at the "Ingredients:" header (a header with a colon wins over a bare one) and stops at non-ingredient
+  sections (Nutrition Facts, Distributed by, Best before, Keep refrigerated, ...). Allergen statements go on their own
+  lines. It tidies punctuation. `Services/TextRecognizer.swift` has the `TextRecognizer` protocol, `VisionTextRecognizer`
+  (VNRecognizeTextRequest, accurate mode with language correction, off the main thread), `StubTextRecognizer`,
+  `readLabel(from: UIImage)`, and `OCRError` with friendly messages. MockExplainer now also stops at "May contain".
+  24 new tests, including real Vision OCR on a rendered label image in the simulator. All 72 unit tests + 1 UI test pass
+  on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings. The app launches in the simulator.
+  **Next:** Task 5 (Scan feature: paste input, avoid field, view-model states).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
@@ -78,6 +89,11 @@ Spec: PROMPT.md. One task per run, highest priority first.
   always works offline. Only https URLs are accepted (plain http only for localhost).
 - Proxy request body: `{schemaVersion: 1, labelText, avoiding, strict}`. The app sends no prompt and no key. The proxy
   owns the Claude prompt, so it can't be used as an open relay. Document this in docs/BACKEND.md (task 16).
+
+- OCR cleanup never changes words (no spell fixes or letter swaps). A word split across lines is rejoined but
+  keeps its hyphen ("hydro-genated"), because a real hyphen ("high-fructose") looks the same. "Contains" counts as an
+  allergen statement only with a colon or at the start of a line, and not as "contains 2% or less of", which is
+  still part of the ingredient list.
 
 ## Blocked: needs human
 - Deploy the backend proxy and provide its https URL (set Info.plist `LRProxyURL` or enter it in Settings). Until then

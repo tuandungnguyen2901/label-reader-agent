@@ -87,8 +87,10 @@ struct MockExplainer: LabelExplainer {
             body = String(body[range.upperBound...])
         }
         // Stop at "Contains:" allergen statements. They're not ingredients.
-        if let range = body.range(of: "contains:", options: .caseInsensitive) {
-            body = String(body[..<range.lowerBound])
+        for marker in ["contains:", "may contain"] {
+            if let range = body.range(of: marker, options: .caseInsensitive) {
+                body = String(body[..<range.lowerBound])
+            }
         }
         var parts: [String] = []
         var current = ""
