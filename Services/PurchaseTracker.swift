@@ -123,6 +123,14 @@ struct PurchaseTracker {
         try context.save()
     }
 
+    /// "Delete all" in Settings: every bought package and every serving logged.
+    func deleteAll() throws {
+        // One by one, so open lists (@Query) update right away.
+        for log in try context.fetch(FetchDescriptor<ServingLog>()) { context.delete(log) }
+        for item in try context.fetch(FetchDescriptor<PurchasedItem>()) { context.delete(item) }
+        try context.save()
+    }
+
     // MARK: Reading
 
     func items() throws -> [PurchasedItem] {

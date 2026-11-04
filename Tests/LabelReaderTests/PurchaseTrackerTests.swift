@@ -242,4 +242,19 @@ final class PurchaseTrackerTests: XCTestCase {
         XCTAssertNil(totals.first { $0.nutrient == .sodium }?.reference)
         XCTAssertTrue(PurchaseTotals.additiveCounts(entries, now: now, calendar: calendar, limits: .empty, bodyWeightKg: 70).isEmpty)
     }
+
+    func testDeleteAllClearsPackagesAndServingsLog() throws {
+        let soda = try tracker.buy(name: "Soda", analysis: analysis(), date: now)
+        try tracker.buy(name: "Soda", analysis: analysis(), date: now)
+        try tracker.buy(name: "Chips", analysis: analysis("Chips"), date: now)
+        try tracker.logServings(soda, servings: 2, date: now)
+        XCTAssertFalse(try tracker.items().isEmpty)
+        XCTAssertFalse(try tracker.entries().isEmpty)
+
+        try tracker.deleteAll()
+
+        XCTAssertTrue(try tracker.items().isEmpty)
+        XCTAssertTrue(try tracker.entries().isEmpty)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<ServingLog>()), 0)
+    }
 }

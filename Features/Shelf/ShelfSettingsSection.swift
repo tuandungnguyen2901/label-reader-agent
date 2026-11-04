@@ -5,6 +5,7 @@ import SwiftUI
 struct ShelfSettingsSection: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var items: [SavedScan]
+    @Query private var purchased: [PurchasedItem]
     @State private var isConfirming = false
 
     var body: some View {
@@ -15,16 +16,17 @@ struct ShelfSettingsSection: View {
                 Label("Delete all saved scans", systemImage: "trash")
                     .frame(minHeight: 48, alignment: .leading)
             }
-            .disabled(items.isEmpty)
+            .disabled(items.isEmpty && purchased.isEmpty)
             .accessibilityIdentifier("settings.shelf.deleteAll")
             .confirmationDialog("Delete all saved scans?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Delete all", role: .destructive) {
                     try? ShelfStore(context: modelContext).deleteAll()
+                    try? PurchaseTracker(context: modelContext).deleteAll()
                 }
                 .accessibilityIdentifier("settings.shelf.confirmDeleteAll")
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This can't be undone.")
+                Text("This also deletes everything in Purchased. This can't be undone.")
             }
         } header: {
             Text("My Shelf")
