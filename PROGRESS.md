@@ -5,7 +5,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 ## Tasks
 - [x] 1. Project scaffold: Xcode project (iOS 17.0 target), folders App/, Features/{Scan,Result,Settings}/, Services/, Models/, Tests/; shared `LabelReader` scheme; placeholder unit + UI test passing on iPhone 16 and iPhone 11
 - [x] 2. Models: Codable `LabelAnalysis` (headline, summary, verdict, allergens, ingredients w/ descriptor, whatItDoes, inYourBody, needIt+why, flag+note); defensive decoding + unit tests (valid, partial, malformed)
-- [ ] 3. Services: `LabelExplainer` protocol, `MockExplainer` (fixtures), `ClaudeProxyExplainer` (URL from config, strict JSON, retry once on invalid JSON, friendly errors) + unit tests with stubbed URLProtocol
+- [x] 3. Services: `LabelExplainer` protocol, `MockExplainer` (fixtures), `ClaudeProxyExplainer` (URL from config, strict JSON, retry once on invalid JSON, friendly errors) + unit tests with stubbed URLProtocol
 - [ ] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
 - [ ] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
 - [ ] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
@@ -47,6 +47,15 @@ Spec: PROMPT.md. One task per run, highest priority first.
   ignores braces inside strings). 18 decoding tests (valid, partial, malformed). They pass on iPhone 16 and iPhone 11
   (iOS 26.3) with zero compiler warnings. The app still launches in the simulator.
   **Next:** Task 3 (LabelExplainer protocol, MockExplainer, ClaudeProxyExplainer).
+- Run 3 (2026-11-04): Task 3 done. `Services/LabelExplainer.swift` has `LabelExplainer`, `ExplainRequest` (label text +
+  avoid list, normalized), and `ExplainerError` with short, friendly messages. `ClaudeProxyExplainer` POSTs to
+  `{base}/v1/explain`. It retries once with `strict: true` only when the response is invalid or unusable. HTTP, offline,
+  and timeout errors are not retried. `MockExplainer` is deterministic: it splits label text in order (commas inside
+  brackets stay put, "Contains:" is dropped) and uses a fixture table. It flags avoid-list matches as watch and has an
+  optional delay/failure. `ExplainerConfig` resolves the explainer. 29 new tests use a stub URLProtocol.
+  All 48 unit tests + 1 UI test pass on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings. The app still
+  launches in the simulator.
+  **Next:** Task 4 (OCRTextCleaner + Vision OCR service).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
@@ -64,4 +73,12 @@ Spec: PROMPT.md. One task per run, highest priority first.
   grep instead of writing log files.
 - Local builds use `-derivedDataPath build/DD` (gitignored).
 
+- Explainer config order: `-UseMockExplainer` launch arg or demo mode → mock. Otherwise the proxy URL comes from
+  UserDefaults `explainer.proxyURL` (Settings), then Info.plist `LRProxyURL`. No valid URL → MockExplainer, so the app
+  always works offline. Only https URLs are accepted (plain http only for localhost).
+- Proxy request body: `{schemaVersion: 1, labelText, avoiding, strict}`. The app sends no prompt and no key. The proxy
+  owns the Claude prompt, so it can't be used as an open relay. Document this in docs/BACKEND.md (task 16).
+
 ## Blocked: needs human
+- Deploy the backend proxy and provide its https URL (set Info.plist `LRProxyURL` or enter it in Settings). Until then
+  the app uses MockExplainer.
