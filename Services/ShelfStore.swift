@@ -20,7 +20,8 @@ struct ShelfStore {
 
     static func makeContainer(inMemory: Bool) throws -> ModelContainer {
         let config = ModelConfiguration(isStoredInMemoryOnly: inMemory)
-        return try ModelContainer(for: SavedScan.self, configurations: config)
+        // Purchased lives in the same on-device store.
+        return try ModelContainer(for: SavedScan.self, PurchasedItem.self, ServingLog.self, configurations: config)
     }
 
     /// Saves a new result automatically.
