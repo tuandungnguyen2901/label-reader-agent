@@ -22,8 +22,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [ ] 22. `ScanDiff` (deterministic "What changed": added/removed ingredients, allergen + flag changes first) + unit tests; Rescan flow on a saved item
 - [ ] 23. Compare from Shelf (pick either product from saved items)
 - [ ] 24. Avoid-list re-check: when "I'm avoiding..." changes, match saved items' stored allergens locally + unit tests
-- [ ] 25. `AskAIPromptBuilder` + `AskAIConfig` (ChatGPT/Claude/Gemini URL formats in one place) + unit tests (encoding, length cap, no photo data)
-- [ ] 26. Ask more UI: on result + each ingredient card, provider picker, exact-text preview, prefill URL or copy+open Gemini fallback ("Prompt copied. Paste it."), share sheet
+- [x] 25. `AskAIPromptBuilder` + `AskAIConfig` (ChatGPT/Claude/Gemini URL formats in one place) + unit tests (encoding, length cap, no photo data)
+- [x] 26. Ask more UI: on result + each ingredient card, provider picker, exact-text preview, prefill URL or copy+open Gemini fallback ("Prompt copied. Paste it."), share sheet
 - [ ] 27. Nutrition facts model (servings per pack, serving size, added sugar g, sodium mg, sat fat g, caffeine mg) from label only, user-editable; bundled versioned Resources/additive_limits.json (sourced EFSA/JECFA/FDA + URL)
 - [ ] 28. `PurchaseTracker`: Purchased packages + servings log (SwiftData), daily/weekly totals vs daily reference values, additive serving counts, ADI only when label states amount + optional body weight; unit tests for totals + unit conversions
 - [ ] 29. Purchased UI: "I bought this" / "I ate some", edit/undo/remove, totals with simple bars, additive counts with source under every limit, calm footer
@@ -137,6 +137,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
   iPhone 16 (iOS 26.3) after a clean build, zero compiler warnings. Checked by screenshot in the simulator
   (temporary UI test, not committed): Settings at default and AccessibilityXXXL, Scan at +2 steps.
   **Next:** Task 11 (Read aloud).
+
+- Review 2026-11-04: merged askai (tasks 25 26). Ask an AI: prompt builder + URL config, Ask more sheet on result and cards with preview, prefill or copy+open, share sheet; unit + UI tests Build, all tests and launch passed on iPhone 16, zero warnings.
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
