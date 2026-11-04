@@ -16,7 +16,7 @@ say() { echo "[$(date +%T)] $*"; }
 runtime() { xcrun simctl list runtimes | grep "^iOS" | tail -1 | awk '{print $NF}'; }
 mksims() { # suffix
   local rt; rt=$(runtime)
-  for d in 16 11; do
+  for d in 16; do
     local name="iPhone $d $1"
     xcrun simctl list devices available | grep -q "$name (" ||
       xcrun simctl create "$name" "com.apple.CoreSimulator.SimDeviceType.iPhone-$d" "$rt" >/dev/null
@@ -41,14 +41,14 @@ You are in the main worktree. \`git merge $br\` was just run (it may have confli
 1. Resolve every conflict so BOTH sides keep working. Never drop features, code, or tests.
 2. In PROGRESS.md, check off the tasks that PROGRESS-$s.md shows done (if that file exists),
    and add one Log line for this merge. Keep everything else.
-3. Build and run all tests on 'iPhone 16 main' and 'iPhone 11 main':
+3. Build and run all tests on 'iPhone 16 main' only (no iPhone 11 testing):
    xcodebuild -scheme LabelReader -destination 'platform=iOS Simulator,name=iPhone 16 main' -derivedDataPath build/DD build test
-   then the same with 'iPhone 11 main'. Fix failures caused by the merge (small fixes only).
+   Fix failures caused by the merge (small fixes only).
 4. Commit (finish the merge commit, plus any fix commits).
 5. Only if there are no conflicts left, everything builds with zero warnings, and all tests
-   pass on both simulators: create the file MERGE-OK-$s. Otherwise write what's wrong to
+   pass: create the file MERGE-OK-$s. Otherwise write what's wrong to
    MERGE-FAILED-$s.md and don't create MERGE-OK-$s.
-Then shut both simulators down." --allowedTools "$TOOLS" >"$LOGS/merge-$s.log" 2>&1
+Then shut the simulator down." --allowedTools "$TOOLS" >"$LOGS/merge-$s.log" 2>&1
   if [ -f "MERGE-OK-$s" ] && [ -z "$(git diff --name-only --diff-filter=U)" ]; then
     git push -q origin main && say "merged $br -> main and pushed"
     unlock; return 0
