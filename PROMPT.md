@@ -17,9 +17,36 @@ Keep working until every item in the Definition of Done is true.
 4. If the build or tests fail, fix them before doing anything else.
 5. Update PROGRESS.md: what you did, what's next, any blockers or decisions.
 6. git commit with a clear message.
-7. If the Definition of Done is fully met and verified, create a file named DONE
-   containing a short summary. Otherwise stop and let the next run continue.
+7. If your workstream's tasks are all met and verified, create its done file (see
+   Workstreams; only "final" creates DONE) containing a short summary. Otherwise stop and let the next run continue.
 Never mark a task done unless it builds, its tests pass, and you ran it in the simulator.
+
+# Workstreams (parallel loops in git worktrees)
+Several loops run at once, each in its own git worktree. A "# Workstream:" header at
+the top of this prompt names yours; if there is none, you are "core".
+- core (main checkout, branch agent-build, PROGRESS.md): foundation and app shell:
+  services, OCR, scan/paste, result screen, photo pick, camera, settings, read aloud,
+  docs/BACKEND.md, app icon + launch screen, README. Skip tasks owned by other streams,
+  and leave the cross-app accessibility pass and final verification to "final".
+  When your tasks are done and verified, create DONE-core (not DONE).
+- compare (feature/compare): CompareEngine, Compare UI, Compare UI test.
+- askai (feature/askai): AskAIPromptBuilder + AskAIConfig, "Ask more" UI.
+- shelf (feature/shelf): SavedScan storage + auto-save, Shelf tab, ScanDiff
+  "What changed", avoid-list re-check.
+- purchased (feature/purchased, starts after shelf is merged): nutrition facts model,
+  PurchaseTracker, Purchased UI, Purchased UI test.
+- final (main, after everything is merged): Compare from Shelf, accessibility pass
+  across every screen, then verify the whole Definition of Done; creates DONE.
+Rules for feature streams (compare, askai, shelf, purchased):
+- Track your work in PROGRESS-<stream>.md (create it from your stream's tasks; follow
+  the same Log/Decisions/Blocked format). Never edit PROGRESS.md.
+- Keep code in Features/<YourFeature>/ plus new files in Models/, Services/, Tests/.
+  Touch shared files (RootView, result screen, LabelAnalysis, Settings) only with
+  small additive edits (one button, one tab, one optional field) so merges stay clean.
+  Don't rename, move, or refactor shared code.
+- Use only the simulators named in your header, and shut them down when you finish
+  testing (`xcrun simctl shutdown "<name>"`) to save memory; other loops share the Mac.
+- When all your stream's tasks are done and verified, create DONE-<stream>, not DONE.
 
 # Device support
 - Deployment target: iOS 17.0 (IPHONEOS_DEPLOYMENT_TARGET = 17.0). Supports iPhone 11

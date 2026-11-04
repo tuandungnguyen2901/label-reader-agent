@@ -10,3 +10,5 @@ build/
 .env
 Secrets.xcconfig
 logs/
+DONE-*
+MERGE-OK-*
