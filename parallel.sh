@@ -73,7 +73,7 @@ mksims main
 [ -d "$MAINWT" ] || git -C "$ROOT" worktree add -q "$MAINWT" main
 
 # wait for any orphaned core run from the old loop to finish, then start core
-while pgrep -f "claude -p # Mission" >/dev/null; do sleep 20; done
+while pgrep -f "claude -p # (Mission|Workstream: core)" >/dev/null; do sleep 20; done
 git -C "$ROOT" push -q origin agent-build 2>/dev/null
 say "starting core loop"
 ( cd "$ROOT" && ./loop.sh core >"$LOGS/stream-core.log" 2>&1 && merge_stream core agent-build ) &
@@ -91,6 +91,8 @@ ok=1
 for p in $CORE $P1 $P2 $P3; do wait $p || ok=0; done
 if [ $ok = 0 ]; then say "some streams or merges failed; not starting final. See logs/ and MERGE-FAILED-*.md"; exit 1; fi
 
-say "all streams merged; starting final verification on main"
+say "ALL STREAMS MERGED into main ($(git -C "$MAINWT" rev-parse --short main))"
+[ "${SKIP_FINAL:-0}" = 1 ] && exit 0
+say "starting final verification on main"
 ( cd "$MAINWT" && ./loop.sh final ) >"$LOGS/stream-final.log" 2>&1 && git -C "$MAINWT" push -q origin main
 [ -f "$MAINWT/DONE" ] && say "DONE: $(cat "$MAINWT/DONE")" || say "final stopped before DONE; see $LOGS/stream-final.log"
