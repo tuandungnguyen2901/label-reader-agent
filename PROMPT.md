@@ -5,6 +5,8 @@ Keep working until every item in the Definition of Done is true.
 
 # Every run, do this in order
 1. Read PROGRESS.md (create it on the first run with a task checklist from this spec).
+   If this spec contains features or Definition of Done items that PROGRESS.md has no
+   task for, add tasks for them first (the spec can grow between runs).
 2. Pick the single highest-priority unfinished task. Do only that task.
 3. Build and test it:
    xcodebuild -scheme LabelReader -destination 'platform=iOS Simulator,name=iPhone 16' build test
@@ -74,6 +76,60 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
 - Fully accessible: VoiceOver reads the answer and reasons first, then each side as
   one group; the answer works with Read aloud; never rely on color alone.
 
+# My Shelf (past scans)
+- Every result is saved automatically on device (SwiftData): label text, result JSON,
+  date, editable product name. Nothing is uploaded; no accounts. Optional iCloud is
+  out of scope.
+- Shelf tab: list newest first, search by name or ingredient, pin "staples", swipe to
+  delete, "Delete all" in Settings.
+- Opening a saved item shows the stored result offline with no API call, plus
+  "Scanned <date>". Older than 30 days: show "Rescan to check the recipe".
+- "Rescan" on a saved item scans again and shows "What changed": added/removed
+  ingredients and allergen or flag changes first (e.g. "New: sesame flour"). The
+  diff is deterministic, unit-tested, and matched to the item the user chose (no
+  fuzzy guessing which product it is).
+- Compare can pick either product from the Shelf.
+- When the "I'm avoiding..." list changes, re-check saved items locally against
+  their stored allergens and show which ones now match.
+
+# Ask an AI (ChatGPT / Claude / Gemini)
+- On the result screen and on each ingredient card: "Ask more" → choose ChatGPT,
+  Claude, or Gemini. Builds a short prompt, e.g. product ingredients + "Explain
+  <ingredient> in plain words. What do regulators say about safe daily amounts?"
+- User-initiated only. Show the exact text that will be shared before sending.
+  Only the ingredient text goes, never photos.
+- No API keys or SDKs for this. Open the app or website with the prompt prefilled
+  where supported (ChatGPT `https://chatgpt.com/?q=`, Claude `https://claude.ai/new?q=`),
+  URL-encoded. Gemini (or any URL that fails): copy the prompt to the clipboard,
+  open `https://gemini.google.com/app`, and say "Prompt copied. Paste it."
+  Keep these URL formats in one config place; also offer the system share sheet.
+- `AskAIPromptBuilder` is unit-tested (encoding, length cap, no photo data).
+
+# Purchased & daily amounts
+- "I bought this" on a result or Shelf item adds it to Purchased with a package
+  count; "I ate some" logs servings (default 1, editable). Changing either updates
+  every total right away. Remove/undo supported. All on device.
+- Amounts ONLY from numbers actually printed on the label. Claude extracts nutrition
+  facts if they are in the scanned text (servings per pack, serving size, added
+  sugar g, sodium mg, saturated fat g, caffeine mg); the user can edit or type them.
+  Never estimate or invent amounts.
+- Daily/weekly totals for those nutrients vs. general daily reference values
+  (e.g. FDA Daily Values: added sugar 50 g, sodium 2,300 mg; caffeine ~400 mg for
+  most adults), shown as plain numbers + a simple bar, not a score.
+- Additives (sweeteners, colors, preservatives like nitrites): labels usually do not
+  state amounts, so do NOT compute mg. Instead show how many servings this week
+  contained each one, and the official reference limit as text, e.g.
+  "Aspartame: in 3 servings this week. EFSA ADI 40 mg/kg body weight/day. Labels
+  don't say how much is inside." Only compute vs. an ADI when the label states the
+  amount, using an optional body weight the user enters (stored on device).
+- Limits come from a bundled, versioned reference table (Resources/additive_limits.json)
+  with the source (EFSA / JECFA / FDA) and URL for each entry. Start with a small,
+  carefully sourced set; if a value can't be verified, leave it out. Show the source
+  under every limit.
+- Tone: calm. "Over the daily reference" is a fact, not a warning siren. Footer: general
+  info, not medical advice; limits are for healthy adults; ask a professional for kids,
+  pregnancy, or medical diets.
+
 # Accessibility (hard requirements)
 - Dynamic Type everywhere, plus an in-app A- / A+ control that persists.
 - High contrast, light and dark mode, large tap targets (min 48pt).
@@ -104,6 +160,14 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
       and Worth it / Not worth it / Toss-up. CompareEngine unit tests cover every rule,
       ties, both-avoided, mismatched units, and missing prices. UI test: compare two
       pasted labels and see the better pick.
+- [ ] My Shelf: results auto-saved, list/search/pin/delete, offline re-open, scan date,
+      Rescan with "What changed" diff (unit-tested), Compare from Shelf, avoid-list re-check.
+- [ ] Ask an AI: ChatGPT / Claude / Gemini handoff with preview, prefill or copy+open
+      fallback, share sheet; AskAIPromptBuilder unit tests.
+- [ ] Purchased: add/remove packages and servings, totals update instantly; nutrient
+      totals only from label numbers; additive counts + sourced reference limits with no
+      invented amounts; unit tests for totals and unit conversions. UI test: buy a
+      product, change servings, see totals update.
 - [ ] Unit tests: JSON decoding (valid, partial, malformed), view-model states,
       OCR text cleanup. UI test: paste text, get result, toggle filter.
 - [ ] Accessibility audit passes: largest Dynamic Type size, VoiceOver, dark mode.
