@@ -43,6 +43,7 @@ struct ResultView: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("result.headline")
             VerdictBadge(verdict: analysis.verdict)
+            ReadAloudButton(analysis: analysis)
             if !analysis.summary.isEmpty {
                 Text(analysis.summary)
                     .font(.body)
