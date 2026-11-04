@@ -26,6 +26,9 @@ final class ScanViewModel {
         didSet { defaults.set(avoidingText, forKey: Self.avoidingDefaultsKey) }
     }
 
+    /// Called with the explained label text and its result each time a new result arrives (Shelf auto-save).
+    var onResult: ((String, LabelAnalysis) -> Void)?
+
     private let explainer: any LabelExplainer
     private let defaults: UserDefaults
     private var task: Task<Void, Never>?
@@ -94,6 +97,7 @@ final class ScanViewModel {
             }
             guard let self, self.generation == myGeneration, !Task.isCancelled else { return }
             self.state = outcome
+            if case .result(let analysis) = outcome { self.onResult?(request.labelText, analysis) }
         }
         task = newTask
         return newTask
