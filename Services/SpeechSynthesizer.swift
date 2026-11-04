@@ -19,13 +19,15 @@ final class SystemSpeechSynthesizer: NSObject, SpeechSynthesizing, AVSpeechSynth
         synthesizer.delegate = self
         return synthesizer
     }()
-    private var pending: [ObjectIdentifier: @MainActor () -> Void] = [:]
+    /// Keeps each utterance alive until it ends, so its ObjectIdentifier can't be reused by a newer one
+    /// and a late callback can never run the newer utterance's `onFinish`.
+    private var pending: [ObjectIdentifier: (utterance: AVSpeechUtterance, onFinish: @MainActor () -> Void)] = [:]
 
     func speak(_ text: String, onFinish: @escaping @MainActor () -> Void) {
         let utterance = AVSpeechUtterance(string: text)
         // No voice or rate set: the system defaults apply. This also honors assistive-technology settings.
         utterance.prefersAssistiveTechnologySettings = true
-        pending[ObjectIdentifier(utterance)] = onFinish
+        pending[ObjectIdentifier(utterance)] = (utterance, onFinish)
 
         // Speak even with the silent switch on, and lower other audio while talking.
         let session = AVAudioSession.sharedInstance()
@@ -40,7 +42,7 @@ final class SystemSpeechSynthesizer: NSObject, SpeechSynthesizing, AVSpeechSynth
     }
 
     private func finished(_ id: ObjectIdentifier) {
-        pending.removeValue(forKey: id)?()
+        pending.removeValue(forKey: id)?.onFinish()
         if pending.isEmpty {
             try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
         }

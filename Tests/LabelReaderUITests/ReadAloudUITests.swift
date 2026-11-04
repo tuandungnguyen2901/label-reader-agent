@@ -23,7 +23,8 @@ final class ReadAloudUITests: XCTestCase {
         let readAloud = app.buttons["result.readAloud"]
         XCTAssertTrue(readAloud.waitForExistence(timeout: 5))
         XCTAssertEqual(readAloud.label, "Read aloud")
-        XCTAssertGreaterThanOrEqual(readAloud.frame.height, 48)
+        // 48pt tap target; small tolerance so layout rounding (47.99999...) can't flake it.
+        XCTAssertGreaterThanOrEqual(readAloud.frame.height, 47.5)
 
         readAloud.tap()
         XCTAssertTrue(waitForLabel(readAloud, "Stop reading aloud"), "Tapping starts reading and shows Stop")

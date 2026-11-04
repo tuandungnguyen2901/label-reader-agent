@@ -60,9 +60,10 @@ final class ReadAloudModel {
     func start(_ analysis: LabelAnalysis) {
         let text = ReadAloudScript.text(for: analysis)
         guard !text.isEmpty else { return }
-        if isSpeaking { synthesizer.stop() }
+        // Bump first, so a "finished" the stop below delivers (now or later) belongs to an old generation.
         generation += 1
         let current = generation
+        if isSpeaking { synthesizer.stop() }
         isSpeaking = true
         synthesizer.speak(text) { [weak self] in
             guard let self, self.generation == current else { return }
@@ -94,7 +95,7 @@ struct ReadAloudButton: View {
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .frame(minWidth: 48, minHeight: 48)
+                .frame(minWidth: 50, minHeight: 50)
                 .background(Color(.secondarySystemBackground), in: Capsule())
                 .overlay(Capsule().strokeBorder(Color(.separator), lineWidth: 1))
                 .contentShape(Capsule())

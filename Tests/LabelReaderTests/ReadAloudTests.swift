@@ -13,12 +13,15 @@ private final class FakeSpeech: SpeechSynthesizing {
         finishers.append(onFinish)
     }
 
+    /// Like AVSpeechSynthesizer, stopping doesn't call back right away: the "cancelled" callback
+    /// stays queued and arrives later (see `finishFirst` / `finishAll`).
     func stop() {
         stopCount += 1
-        let pending = finishers
-        finishers.removeAll()
-        pending.forEach { $0() }
+        if finishesOnStop { finishAll() }
     }
+
+    /// When true, `stop()` delivers the queued "finished" callbacks right away instead of later.
+    var finishesOnStop = false
 
     /// Speech reached the end by itself.
     func finishAll() {
@@ -123,6 +126,17 @@ final class ReadAloudTests: XCTestCase {
         XCTAssertTrue(model.isSpeaking, "Old utterance's finish must not flip the new one off")
         speech.finishFirst()
         XCTAssertTrue(model.isSpeaking)
+    }
+
+    func testRestartWithImmediateStopCallbackKeepsSpeaking() {
+        let speech = FakeSpeech()
+        speech.finishesOnStop = true
+        let model = ReadAloudModel(synthesizer: speech)
+        model.start(analysis)
+        model.start(analysis) // the old utterance's finish fires inside stop()
+        XCTAssertTrue(model.isSpeaking)
+        speech.finishAll() // the new utterance ends on its own
+        XCTAssertFalse(model.isSpeaking)
     }
 
     func testFactoryUsesSilentSpeechForUITests() {
