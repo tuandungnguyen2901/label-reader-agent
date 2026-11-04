@@ -7,10 +7,15 @@ Keep working until every item in the Definition of Done is true.
 1. Read PROGRESS.md (create it on the first run with a task checklist from this spec).
    If this spec contains features or Definition of Done items that PROGRESS.md has no
    task for, add tasks for them first (the spec can grow between runs).
-   One loop builds everything, one task at a time, on branch agent-build. Earlier
-   parallel work was merged in: if any PROGRESS-<name>.md files exist, fold their
-   finished tasks into PROGRESS.md (check them off only after confirming the build and
-   tests pass), carry over their Decisions/Blocked notes, then delete those files.
+   One loop builds everything, one task at a time, on branch agent-build.
+   Drafts from an interrupted parallel attempt exist on branches feature/askai,
+   feature/shelf and feature/compare (each one commit "WIP ... untested" on top of
+   de92cec). When you reach those features you may start from them, e.g.
+   `git diff de92cec feature/shelf` and `git checkout feature/shelf -- <file>`, but
+   treat them as untested drafts: build, test and fix before checking anything off.
+   Never merge those branches wholesale. Ignore their PROGRESS-*.md files.
+   Order: do Compare (CompareEngine, Compare UI, Compare UI test, Compare from Shelf)
+   after every other feature, just before the final accessibility pass.
 2. Pick the single highest-priority unfinished task. Do only that task.
 3. Build and test it:
    xcodebuild -scheme LabelReader -destination 'platform=iOS Simulator,name=iPhone 16' build test
