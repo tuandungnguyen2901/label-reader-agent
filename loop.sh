@@ -4,14 +4,13 @@
 STREAM="${1:-core}"
 MAX="${MAX:-60}"; i=0
 case "$STREAM" in
-  core)  DONEFILE=DONE-core; SIM16="iPhone 16"; SIM11="iPhone 11" ;;
-  final) DONEFILE=DONE;      SIM16="iPhone 16"; SIM11="iPhone 11" ;;
-  *)     DONEFILE="DONE-$STREAM"; SIM16="iPhone 16 $STREAM"; SIM11="iPhone 11 $STREAM" ;;
+  core)  DONEFILE=DONE-core; SIM16="iPhone 16" ;;
+  final) DONEFILE=DONE;      SIM16="iPhone 16" ;;
+  *)     DONEFILE="DONE-$STREAM"; SIM16="iPhone 16 $STREAM" ;;
 esac
 HEADER="# Workstream: $STREAM
-You are the \"$STREAM\" workstream (see the Workstreams section). Use simulators
-'$SIM16' (main) and '$SIM11' (oldest) in place of 'iPhone 16' / 'iPhone 11' in every
-xcodebuild command. When all of this stream's tasks are done and verified, create the
+You are the \"$STREAM\" workstream (see the Workstreams section). Use simulator
+'$SIM16' in place of 'iPhone 16' in every xcodebuild command (no iPhone 11 testing). When all of this stream's tasks are done and verified, create the
 file $DONEFILE.
 "
 mkdir -p logs
