@@ -11,7 +11,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
 - [x] 7. Photo library pick + Vision OCR flow
 - [x] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
-- [ ] 9. UI test: paste text → result → toggle filter
+- [x] 9. UI test: paste text → result → toggle filter
 - [ ] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
 - [ ] 11. Read aloud (AVSpeechSynthesizer) on result
 - [ ] 12. CompareEngine (deterministic, no network) + unit tests: every rule, ties, both-avoided, mismatched units, missing prices
@@ -116,6 +116,14 @@ Spec: PROMPT.md. One task per run, highest priority first.
   107 unit + 4 UI tests pass on iPhone 16 (iOS 26.3) with zero compiler warnings. Checked the Scan screen by
   screenshot in the simulator. The live camera path needs a real device (listed under Blocked).
   **Next:** Task 9 (UI test: paste text → result → toggle filter).
+- Run 9 (2026-11-04): Task 9 done. `ScanFlowUITests.testPasteTextGetResultAndToggleFilter` puts
+  "Ingredients: water, sugar, sodium nitrite" on the clipboard, taps the real Paste button (taps "Allow Paste" in
+  SpringBoard if iOS asks), checks that the editor got the text, then taps Explain. It checks the headline, verdict,
+  and filter labels "All (3)" / "Worth knowing (2)". Worth knowing hides the ok card (water) and keeps sugar (note)
+  and sodium nitrite (watch). All brings water back. Selection is checked through the isSelected trait.
+  No app code changed. 107 unit + 5 UI tests pass on iPhone 16 (iOS 26.3) with zero compiler warnings.
+  The UI test drove the flow in the simulator.
+  **Next:** Task 10 (Settings: A-/A+ text size control, privacy note, explainer config).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).

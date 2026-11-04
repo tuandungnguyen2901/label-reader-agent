@@ -32,6 +32,65 @@ final class ScanFlowUITests: XCTestCase {
         XCTAssertTrue(analyze.isEnabled)
     }
 
+    /// Paste a label with the Paste button, get a result, and switch the filter between All and Worth knowing.
+    @MainActor
+    func testPasteTextGetResultAndToggleFilter() throws {
+        // water → ok, sugar → note, sodium nitrite → watch (MockExplainer fixtures).
+        UIPasteboard.general.string = "Ingredients: water, sugar, sodium nitrite"
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-UseMockExplainer"]
+        app.launch()
+
+        let paste = app.buttons["scan.paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 10))
+        paste.tap()
+        allowPasteIfAsked()
+
+        let editor = app.textViews["scan.labelText"]
+        let pasted = NSPredicate(format: "value CONTAINS[c] 'sodium nitrite'")
+        expectation(for: pasted, evaluatedWith: editor)
+        waitForExpectations(timeout: 10)
+
+        app.buttons["scan.analyze"].tap()
+        XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["result.verdict"].exists)
+
+        let all = app.buttons["result.filter.all"]
+        let worthKnowing = app.buttons["result.filter.worthKnowing"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        XCTAssertEqual(all.label, "All (3)")
+        XCTAssertEqual(worthKnowing.label, "Worth knowing (2)")
+        XCTAssertTrue(all.isSelected)
+
+        let water = app.descendants(matching: .any)["result.card.0"]
+        let sugar = app.descendants(matching: .any)["result.card.1"]
+        let nitrite = app.descendants(matching: .any)["result.card.2"]
+        XCTAssertTrue(water.waitForExistence(timeout: 5), "All shows the plain ingredient")
+
+        worthKnowing.tap()
+        XCTAssertTrue(worthKnowing.isSelected)
+        XCTAssertTrue(waitForDisappearance(of: water), "Worth knowing hides ok ingredients")
+        XCTAssertTrue(sugar.exists)
+        XCTAssertTrue(nitrite.exists)
+
+        all.tap()
+        XCTAssertTrue(all.isSelected)
+        XCTAssertTrue(water.waitForExistence(timeout: 5), "All brings it back")
+    }
+
+    /// iOS asks before an app reads the clipboard; tap "Allow Paste" when that alert shows.
+    private func allowPasteIfAsked() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow Paste"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+    }
+
+    private func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+    }
+
     /// The sample photo stands in for the system picker (empty library in the simulator) and runs real Vision OCR.
     @MainActor
     func testPickPhotoAndSeeResult() throws {
