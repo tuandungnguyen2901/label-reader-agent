@@ -20,7 +20,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 20. My Shelf storage: SwiftData `SavedScan` (label text, result JSON, date, editable name, pinned); auto-save every result; unit tests
 - [x] 21. Shelf tab UI: newest first, search by name/ingredient, pin staples, swipe to delete, "Delete all" in Settings, offline re-open with "Scanned <date>", >30 days "Rescan to check the recipe"
 - [x] 22. `ScanDiff` (deterministic "What changed": added/removed ingredients, allergen + flag changes first) + unit tests; Rescan flow on a saved item
-- [ ] 23. Compare from Shelf (pick either product from saved items)
+- [x] 23. Compare from Shelf (pick either product from saved items)
 - [x] 24. Avoid-list re-check: when "I'm avoiding..." changes, match saved items' stored allergens locally + unit tests
 - [x] 25. `AskAIPromptBuilder` + `AskAIConfig` (ChatGPT/Claude/Gemini URL formats in one place) + unit tests (encoding, length cap, no photo data)
 - [x] 26. Ask more UI: on result + each ingredient card, provider picker, exact-text preview, prefill URL or copy+open Gemini fallback ("Prompt copied. Paste it."), share sheet
@@ -145,6 +145,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - Review 2026-11-04: merged shelf (tasks 20 21 22 24). My Shelf: SwiftData auto-save, Shelf tab with search/pin/swipe delete, offline re-open with scan date and 30-day rescan note, Rescan with deterministic ScanDiff, avoid-list re-check, Delete all in Settings; unit + UI tests Build, all tests and launch passed on iPhone 16, zero warnings.
 
 - Review 2026-11-04: merged extras (tasks 11 16 17). Merged agent-build; Read aloud ignores stale finish callbacks (generation bumped before stop, fake speech delivers stop callbacks late like AVSpeechSynthesizer); button 50pt min and UI test uses 47.5 tolerance Build, all tests and launch passed on iPhone 16, zero warnings.
+
+- Review 2026-11-04: merged compareshelf (tasks 23). Compare from Shelf: pick either product from My Shelf (searchable, pinned first, stored results offline), saved names used; unit + UI tests Build, all tests and launch passed on iPhone 16, zero warnings.
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
