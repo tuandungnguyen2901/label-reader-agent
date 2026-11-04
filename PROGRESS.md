@@ -24,10 +24,10 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 24. Avoid-list re-check: when "I'm avoiding..." changes, match saved items' stored allergens locally + unit tests
 - [x] 25. `AskAIPromptBuilder` + `AskAIConfig` (ChatGPT/Claude/Gemini URL formats in one place) + unit tests (encoding, length cap, no photo data)
 - [x] 26. Ask more UI: on result + each ingredient card, provider picker, exact-text preview, prefill URL or copy+open Gemini fallback ("Prompt copied. Paste it."), share sheet
-- [ ] 27. Nutrition facts model (servings per pack, serving size, added sugar g, sodium mg, sat fat g, caffeine mg) from label only, user-editable; bundled versioned Resources/additive_limits.json (sourced EFSA/JECFA/FDA + URL)
-- [ ] 28. `PurchaseTracker`: Purchased packages + servings log (SwiftData), daily/weekly totals vs daily reference values, additive serving counts, ADI only when label states amount + optional body weight; unit tests for totals + unit conversions
-- [ ] 29. Purchased UI: "I bought this" / "I ate some", edit/undo/remove, totals with simple bars, additive counts with source under every limit, calm footer
-- [ ] 30. Purchased UI test: buy a product, change servings, see totals update
+- [x] 27. Nutrition facts model (servings per pack, serving size, added sugar g, sodium mg, sat fat g, caffeine mg) from label only, user-editable; bundled versioned Resources/additive_limits.json (sourced EFSA/JECFA/FDA + URL)
+- [x] 28. `PurchaseTracker`: Purchased packages + servings log (SwiftData), daily/weekly totals vs daily reference values, additive serving counts, ADI only when label states amount + optional body weight; unit tests for totals + unit conversions
+- [x] 29. Purchased UI: "I bought this" / "I ate some", edit/undo/remove, totals with simple bars, additive counts with source under every limit, calm footer
+- [x] 30. Purchased UI test: buy a product, change servings, see totals update
 - [ ] 15. Accessibility pass: largest Dynamic Type, VoiceOver labels/grouping, dark mode, 48pt targets, Reduce Motion, color not sole signal
 - [x] 16. docs/BACKEND.md backend contract
 - [x] 17. App icon + launch screen
@@ -147,6 +147,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - Review 2026-11-04: merged extras (tasks 11 16 17). Merged agent-build; Read aloud ignores stale finish callbacks (generation bumped before stop, fake speech delivers stop callbacks late like AVSpeechSynthesizer); button 50pt min and UI test uses 47.5 tolerance Build, all tests and launch passed on iPhone 16, zero warnings.
 
 - Review 2026-11-04: merged compareshelf (tasks 23). Compare from Shelf: pick either product from My Shelf (searchable, pinned first, stored results offline), saved names used; unit + UI tests Build, all tests and launch passed on iPhone 16, zero warnings.
+
+- Review 2026-11-04: merged purchased (tasks 27 28 29 30). Purchased and daily amounts, merged with Compare from Shelf; Settings Delete all also clears Purchased data Build, all tests and launch passed on iPhone 16, zero warnings.
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
