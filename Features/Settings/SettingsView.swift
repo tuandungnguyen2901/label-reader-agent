@@ -12,6 +12,7 @@ struct SettingsView: View {
             textSizeSection
             explainerSection
             privacySection
+            ShelfSettingsSection()
         }
         .navigationTitle("Settings")
         .toolbar {
