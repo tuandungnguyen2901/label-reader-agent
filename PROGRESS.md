@@ -4,7 +4,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 
 ## Tasks
 - [x] 1. Project scaffold: Xcode project (iOS 17.0 target), folders App/, Features/{Scan,Result,Settings}/, Services/, Models/, Tests/; shared `LabelReader` scheme; placeholder unit + UI test passing on iPhone 16 and iPhone 11
-- [ ] 2. Models: Codable `LabelAnalysis` (headline, summary, verdict, allergens, ingredients w/ descriptor, whatItDoes, inYourBody, needIt+why, flag+note); defensive decoding + unit tests (valid, partial, malformed)
+- [x] 2. Models: Codable `LabelAnalysis` (headline, summary, verdict, allergens, ingredients w/ descriptor, whatItDoes, inYourBody, needIt+why, flag+note); defensive decoding + unit tests (valid, partial, malformed)
 - [ ] 3. Services: `LabelExplainer` protocol, `MockExplainer` (fixtures), `ClaudeProxyExplainer` (URL from config, strict JSON, retry once on invalid JSON, friendly errors) + unit tests with stubbed URLProtocol
 - [ ] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
 - [ ] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
@@ -17,6 +17,17 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [ ] 12. CompareEngine (deterministic, no network) + unit tests: every rule, ties, both-avoided, mismatched units, missing prices
 - [ ] 13. Compare UI: second product via scan/pick/paste, side by side/stacked, Better pick + reasons, per-side summary, prices + unit price + Worth it verdict, footer
 - [ ] 14. Compare UI test: compare two pasted labels → see better pick
+- [ ] 20. My Shelf storage: SwiftData `SavedScan` (label text, result JSON, date, editable name, pinned); auto-save every result; unit tests
+- [ ] 21. Shelf tab UI: newest first, search by name/ingredient, pin staples, swipe to delete, "Delete all" in Settings, offline re-open with "Scanned <date>", >30 days "Rescan to check the recipe"
+- [ ] 22. `ScanDiff` (deterministic "What changed": added/removed ingredients, allergen + flag changes first) + unit tests; Rescan flow on a saved item
+- [ ] 23. Compare from Shelf (pick either product from saved items)
+- [ ] 24. Avoid-list re-check: when "I'm avoiding..." changes, match saved items' stored allergens locally + unit tests
+- [ ] 25. `AskAIPromptBuilder` + `AskAIConfig` (ChatGPT/Claude/Gemini URL formats in one place) + unit tests (encoding, length cap, no photo data)
+- [ ] 26. Ask more UI: on result + each ingredient card, provider picker, exact-text preview, prefill URL or copy+open Gemini fallback ("Prompt copied. Paste it."), share sheet
+- [ ] 27. Nutrition facts model (servings per pack, serving size, added sugar g, sodium mg, sat fat g, caffeine mg) from label only, user-editable; bundled versioned Resources/additive_limits.json (sourced EFSA/JECFA/FDA + URL)
+- [ ] 28. `PurchaseTracker`: Purchased packages + servings log (SwiftData), daily/weekly totals vs daily reference values, additive serving counts, ADI only when label states amount + optional body weight; unit tests for totals + unit conversions
+- [ ] 29. Purchased UI: "I bought this" / "I ate some", edit/undo/remove, totals with simple bars, additive counts with source under every limit, calm footer
+- [ ] 30. Purchased UI test: buy a product, change servings, see totals update
 - [ ] 15. Accessibility pass: largest Dynamic Type, VoiceOver labels/grouping, dark mode, 48pt targets, Reduce Motion, color not sole signal
 - [ ] 16. docs/BACKEND.md backend contract
 - [ ] 17. App icon + launch screen
@@ -30,6 +41,12 @@ Spec: PROMPT.md. One task per run, highest priority first.
   NSCameraUsageDescription and generated launch screen. Placeholder RootView, ScaffoldTests, LaunchUITests.
   Build + tests pass on iPhone 16 and iPhone 11 (iOS 26.3); app launched in simulator and verified by screenshot.
   **Next:** Task 2 (Models + decoding tests).
+- Run 2 (2026-11-04): Added tasks 20–30 for spec sections not yet tracked (My Shelf, Ask an AI, Purchased).
+  Task 2 done: `Models/LabelAnalysis.swift` has `LabelAnalysis`, `Ingredient`, `Verdict` (Comparable, good<okay<caution),
+  `IngredientFlag`, and `LabelAnalysisDecoder` (pulls the first balanced JSON object out of fenced/prose output and
+  ignores braces inside strings). 18 decoding tests (valid, partial, malformed). They pass on iPhone 16 and iPhone 11
+  (iOS 26.3) with zero compiler warnings. The app still launches in the simulator.
+  **Next:** Task 3 (LabelExplainer protocol, MockExplainer, ClaudeProxyExplainer).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
@@ -37,6 +54,14 @@ Spec: PROMPT.md. One task per run, highest priority first.
   Each folder has a `*Namespace.swift` placeholder so it exists in git. Delete it once real files land there.
 - `appintentsmetadataprocessor ... warning: Metadata extraction skipped` is Xcode tool log noise that appears in every
   app without AppIntents. It's not a compiler/build warning. Check zero warnings with `grep " warning:"` on swift/clang output.
+- Decoding policy (JSON uses camelCase keys: headline, summary, verdict, allergens, ingredients[name, descriptor,
+  whatItDoes, inYourBody, needIt, needItWhy, flag, flagNote]): missing or unknown verdict → `okay` (never default to good);
+  unknown flag → `note` (so it shows under Worth knowing); needIt accepts bool or "yes"/"no" and defaults to yes;
+  ingredients without a name are skipped, and positions are renumbered in label order; allergens are trimmed and deduped
+  case-insensitively. Neither headline nor ingredients → `.invalid` error (the explainer retries once on this).
+  Word limits are not truncated in the model. The prompt enforces them.
+- Bash tool in this environment blocks `>` redirection into the repo and some compound commands. Pipe xcodebuild through
+  grep instead of writing log files.
 - Local builds use `-derivedDataPath build/DD` (gitignored).
 
 ## Blocked: needs human
