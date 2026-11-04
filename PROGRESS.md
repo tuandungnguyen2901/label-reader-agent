@@ -7,7 +7,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 2. Models: Codable `LabelAnalysis` (headline, summary, verdict, allergens, ingredients w/ descriptor, whatItDoes, inYourBody, needIt+why, flag+note); defensive decoding + unit tests (valid, partial, malformed)
 - [x] 3. Services: `LabelExplainer` protocol, `MockExplainer` (fixtures), `ClaudeProxyExplainer` (URL from config, strict JSON, retry once on invalid JSON, friendly errors) + unit tests with stubbed URLProtocol
 - [x] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
-- [ ] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
+- [x] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
 - [ ] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
 - [ ] 7. Photo library pick + Vision OCR flow
 - [ ] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
@@ -67,6 +67,17 @@ Spec: PROMPT.md. One task per run, highest priority first.
   24 new tests, including real Vision OCR on a rendered label image in the simulator. All 72 unit tests + 1 UI test pass
   on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings. The app launches in the simulator.
   **Next:** Task 5 (Scan feature: paste input, avoid field, view-model states).
+- Run 5 (2026-11-04): Task 5 done. `Features/Scan/ScanViewModel.swift` is a `@MainActor @Observable` view model with
+  states idle/loading/result/error. Empty text gives the friendly empty-label error without calling the explainer.
+  A new request cancels the old one, and a stale answer never replaces a newer one (generation counter). Cancel goes
+  back to idle. Back from the result keeps the text. The "I'm avoiding..." text persists in UserDefaults
+  (`scan.avoiding`) and splits on commas, semicolons, new lines, and " and ", deduped case-insensitively.
+  `ScanView` has the paste editor (Paste/Clear buttons), avoid field, Explain button (48pt), loading row with Stop,
+  and error banner. `ResultView` is a minimal stub (headline + summary) that task 6 fills in. RootView now hosts the
+  Scan screen in a NavigationStack. 13 view-model tests + `ScanFlowUITests` (type label → result → back).
+  All 98 unit tests + 2 UI tests pass on iPhone 16 and iPhone 11 (iOS 26.3) with zero compiler warnings. Checked
+  the Scan screen in the simulator by screenshot.
+  **Next:** Task 6 (Result screen).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).

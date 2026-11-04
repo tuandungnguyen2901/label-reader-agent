@@ -1,23 +1,12 @@
 import SwiftUI
 
-/// Top-level navigation container. Feature screens are added in later tasks.
+/// Top-level navigation container.
 struct RootView: View {
+    @State private var scanModel = ScanViewModel(explainer: ExplainerConfig.resolve().makeExplainer())
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Image(systemName: "text.viewfinder")
-                    .font(.largeTitle)
-                    .accessibilityHidden(true)
-                Text("Label Reader")
-                    .font(.largeTitle.bold())
-                    .accessibilityAddTraits(.isHeader)
-                Text("Scan a label. Know what's in it.")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding()
-            .accessibilityIdentifier("root.welcome")
+            ScanView(model: scanModel)
         }
     }
 }
