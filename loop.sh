@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
 # Run from the project root. Stops when the agent creates DONE.
-# Xcode lives on a separate volume on this machine; point the tools at it
-# without needing `sudo xcode-select`.
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Volumes/Macintosh HD/Applications/Xcode.app/Contents/Developer}"
 
 MAX=60; i=0
 mkdir -p logs
