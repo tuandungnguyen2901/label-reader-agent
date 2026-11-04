@@ -13,7 +13,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
 - [x] 9. UI test: paste text → result → toggle filter
 - [x] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
-- [ ] 11. Read aloud (AVSpeechSynthesizer) on result
+- [x] 11. Read aloud (AVSpeechSynthesizer) on result
 - [x] 12. CompareEngine (deterministic, no network) + unit tests: every rule, ties, both-avoided, mismatched units, missing prices
 - [x] 13. Compare UI: second product via scan/pick/paste, side by side/stacked, Better pick + reasons, per-side summary, prices + unit price + Worth it verdict, footer
 - [x] 14. Compare UI test: compare two pasted labels → see better pick
@@ -29,8 +29,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [ ] 29. Purchased UI: "I bought this" / "I ate some", edit/undo/remove, totals with simple bars, additive counts with source under every limit, calm footer
 - [ ] 30. Purchased UI test: buy a product, change servings, see totals update
 - [ ] 15. Accessibility pass: largest Dynamic Type, VoiceOver labels/grouping, dark mode, 48pt targets, Reduce Motion, color not sole signal
-- [ ] 16. docs/BACKEND.md backend contract
-- [ ] 17. App icon + launch screen
+- [x] 16. docs/BACKEND.md backend contract
+- [x] 17. App icon + launch screen
 - [ ] 18. README: setup, run, test
 - [ ] 19. Final verification: zero warnings, all tests on iPhone 16 (iPhone 11 sim testing dropped per spec), DoD checklist
 
@@ -143,6 +143,8 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - Review 2026-11-04: merged compare (tasks 12 13 14). CompareEngine with unit tests, Compare screen from a result (scan/photo/paste second product, answer + reasons, side by side or stacked, optional prices), Compare UI test Build, all tests and launch passed on iPhone 16, zero warnings.
 
 - Review 2026-11-04: merged shelf (tasks 20 21 22 24). My Shelf: SwiftData auto-save, Shelf tab with search/pin/swipe delete, offline re-open with scan date and 30-day rescan note, Rescan with deterministic ScanDiff, avoid-list re-check, Delete all in Settings; unit + UI tests Build, all tests and launch passed on iPhone 16, zero warnings.
+
+- Review 2026-11-04: merged extras (tasks 11 16 17). Merged agent-build; Read aloud ignores stale finish callbacks (generation bumped before stop, fake speech delivers stop callbacks late like AVSpeechSynthesizer); button 50pt min and UI test uses 47.5 tolerance Build, all tests and launch passed on iPhone 16, zero warnings.
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
