@@ -15,8 +15,16 @@ if [ -z "${1:-}" ]; then
     sleep 15
   done
 fi
-S=$1; L=logs/$S-live.log
-[ "$S" = final ] && L=../label-reader-wt/main/logs/final-live.log
-[ "$S" != core ] && [ "$S" != final ] && L=../label-reader-wt/$S/logs/$S-live.log
-echo "waiting for $L ..."; until [ -e "$L" ]; do sleep 5; done
-exec tail -F "$L"
+S=$1; D=../label-reader-wt/$S/logs
+[ "$S" = core ] && D=logs
+[ "$S" = final ] && D=../label-reader-wt/main/logs
+while true; do
+  L=$(ls -t "$D"/$S-run-*.log 2>/dev/null | head -1)
+  clear
+  if [ -z "$L" ]; then echo "[$S] not started yet (waiting for $D/$S-run-*.log)"
+  else
+    echo "[$S] $(basename "$L")  $( [ -s "$L" ] || echo '(running; old-format logs appear when the run ends)')"
+    tail -n $(( $(tput lines) - 2 )) "$L" | cut -c1-$(tput cols)
+  fi
+  sleep 5
+done
