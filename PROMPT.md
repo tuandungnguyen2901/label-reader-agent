@@ -42,30 +42,37 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
     - flag: ok / note / watch, with a one-line note when flagged
   Filter toggle: All / Worth knowing.
 
-# Compare: "Worth it?" (side by side)
+# Compare: "Which one?" (side by side)
 - From a result, "Compare" lets the user scan/pick/paste a second product. Show both
   side by side (stacked on narrow screens or at large Dynamic Type sizes).
-- Price input per product: price + package size + unit (g, kg, ml, L, oz, fl oz, count).
-  Typed by the user, never guessed. Compute unit price locally (per 100 g / 100 ml /
-  per item) and show it. Units must match (weight vs weight, volume vs volume);
-  otherwise say they can't be compared on price.
-- Ingredient comparison: verdicts, allergen chips (highlight anything on the
-  "I'm avoiding..." list), count of "watch"/"note" flags, count of "Need it? No"
-  ingredients, and ingredients only in one product.
-- Verdict on the pricier product: "Worth it" / "Not worth it" / "Toss-up", plus one
-  line of why (max 12 words), e.g. "Same stuff, 40% more per 100 g." Make it
-  deterministic and unit-tested in a `CompareEngine` (no network). Rules: if the
-  pricier one has an ingredient the user avoids, or is not better on ingredients →
-  "Not worth it"; if clearly better (better verdict or fewer watch flags) and costs
-  ≤ 50% more per unit → "Worth it"; otherwise "Toss-up". If prices are missing, show
-  the ingredient comparison only.
-- Show the % price difference per unit. Same tone: honest, no scare tactics, cheaper
-  is not "bad". Footer: price is what you entered; check the shelf tag.
-- Fully accessible: VoiceOver reads each side as one group, then the verdict; the
-  verdict works with Read aloud; it doesn't rely on color alone.
-- Tone: short, direct, like a gym-education Instagram account. No jargon, no
-  scare tactics, no calling ordinary ingredients "bad". Footer: general info,
-  not medical advice; check the package for serious allergies.
+- Top of the screen is the answer, big and simple:
+    "Better pick: <Product name>"  (or "About the same")
+  plus up to 3 short reasons, max 8 words each, e.g.
+    "No added sugar", "Fewer additives", "No peanuts (you're avoiding)".
+  The user can tap either side to see its full ingredient cards.
+- Under each product: verdict, allergen chips (highlight anything on the
+  "I'm avoiding..." list), counts of "watch"/"note" flags and "Need it? No"
+  ingredients, and ingredients only in that product.
+- Optional price per product: price + package size + unit (g, kg, ml, L, oz, fl oz,
+  count). Typed by the user, never guessed. Compute unit price locally (per 100 g /
+  100 ml / per item) and show the % difference. Units must match (weight vs weight,
+  volume vs volume); otherwise say they can't be compared on price.
+- With prices, add a second line on the pricier product: "Worth it" / "Not worth it"
+  / "Toss-up" + one line why (max 12 words), e.g. "Same stuff, 40% more per 100 g."
+- Make all of this deterministic and unit-tested in a `CompareEngine` (no network):
+  1. Anything the user avoids → the other one wins ("No <x> (you're avoiding)").
+     If both have one, "Neither fits what you're avoiding."
+  2. Else better verdict wins (good > okay > caution).
+  3. Else fewer "watch" flags, then fewer "note" flags, then fewer "Need it? No".
+  4. Still tied → "About the same"; if prices exist, the cheaper per unit is the
+     better pick ("Same stuff, cheaper").
+  Price verdict: pricier one is not the better pick → "Not worth it"; better pick and
+  ≤ 50% more per unit → "Worth it"; better pick but > 50% more → "Toss-up".
+  Reasons come from the rule that decided it; never invent reasons.
+- Same tone: honest, no scare tactics, the other product is not "bad". Footer:
+  prices are what you entered; check the shelf tag.
+- Fully accessible: VoiceOver reads the answer and reasons first, then each side as
+  one group; the answer works with Read aloud; never rely on color alone.
 
 # Accessibility (hard requirements)
 - Dynamic Type everywhere, plus an in-app A- / A+ control that persists.
@@ -92,9 +99,11 @@ Never mark a task done unless it builds, its tests pass, and you ran it in the s
       (on iOS 17 if that runtime is installed) and on iPhone 16.
 - [ ] Scan, photo, and paste flows all work in the simulator with MockExplainer.
 - [ ] Result screen shows every field above, with filter and verdict.
-- [ ] Compare flow works in the simulator with MockExplainer: two products, prices,
-      unit price, and Worth it / Not worth it / Toss-up verdict. CompareEngine unit
-      tests cover each verdict, mismatched units, and missing prices.
+- [ ] Compare flow works in the simulator with MockExplainer: two products side by
+      side, "Better pick" answer with simple reasons, optional prices with unit price
+      and Worth it / Not worth it / Toss-up. CompareEngine unit tests cover every rule,
+      ties, both-avoided, mismatched units, and missing prices. UI test: compare two
+      pasted labels and see the better pick.
 - [ ] Unit tests: JSON decoding (valid, partial, malformed), view-model states,
       OCR text cleanup. UI test: paste text, get result, toggle filter.
 - [ ] Accessibility audit passes: largest Dynamic Type size, VoiceOver, dark mode.
