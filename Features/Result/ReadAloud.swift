@@ -1,0 +1,110 @@
+import SwiftUI
+
+/// The words Read aloud speaks: headline, summary, verdict, allergens, then each card briefly.
+enum ReadAloudScript {
+    static func text(for analysis: LabelAnalysis) -> String {
+        var lines: [String] = []
+        lines.append(sentence(analysis.headline))
+        lines.append(sentence(analysis.summary))
+        lines.append("Verdict: \(analysis.verdict.title).")
+        if !analysis.allergens.isEmpty {
+            lines.append("Allergens: \(analysis.allergens.joined(separator: ", ")).")
+        }
+        let ingredients = analysis.ingredients.sorted { $0.position < $1.position }
+        if !ingredients.isEmpty {
+            lines.append(ingredients.count == 1 ? "1 ingredient." : "\(ingredients.count) ingredients.")
+        }
+        for ingredient in ingredients {
+            lines.append(card(ingredient))
+        }
+        return lines.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// Brief: name, descriptor, what it does, Need it? when No, and the flag note when flagged.
+    static func card(_ ingredient: Ingredient) -> String {
+        var parts = [sentence(ingredient.name), sentence(ingredient.descriptor), sentence(ingredient.whatItDoes)]
+        if !ingredient.needIt { parts.append("Need it? No.") }
+        if ingredient.flag != .ok {
+            let note = ingredient.flagNote.map { " \(sentence($0))" } ?? ""
+            parts.append("\(ingredient.flag.title).\(note)")
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// Trims and ends with punctuation so the voice pauses between parts.
+    static func sentence(_ text: String) -> String {
+        let text = text.trimmed
+        guard let last = text.last else { return "" }
+        return ".!?".contains(last) ? text : text + "."
+    }
+}
+
+/// Start/stop state for Read aloud.
+@MainActor
+@Observable
+final class ReadAloudModel {
+    private(set) var isSpeaking = false
+    private let synthesizer: SpeechSynthesizing
+    /// Bumped on every start and stop, so a late "finished" from an older utterance is ignored.
+    private var generation = 0
+
+    init(synthesizer: SpeechSynthesizing) {
+        self.synthesizer = synthesizer
+    }
+
+    /// Tap once to read, tap again to stop.
+    func toggle(_ analysis: LabelAnalysis) {
+        if isSpeaking { stop() } else { start(analysis) }
+    }
+
+    func start(_ analysis: LabelAnalysis) {
+        let text = ReadAloudScript.text(for: analysis)
+        guard !text.isEmpty else { return }
+        if isSpeaking { synthesizer.stop() }
+        generation += 1
+        let current = generation
+        isSpeaking = true
+        synthesizer.speak(text) { [weak self] in
+            guard let self, self.generation == current else { return }
+            self.isSpeaking = false
+        }
+    }
+
+    func stop() {
+        guard isSpeaking else { return }
+        generation += 1
+        isSpeaking = false
+        synthesizer.stop()
+    }
+}
+
+/// "Read aloud" / "Stop" button for the result screen. Stops when the screen goes away.
+struct ReadAloudButton: View {
+    let analysis: LabelAnalysis
+    @State private var model = ReadAloudModel(synthesizer: SpeechSynthesizerFactory.make())
+
+    var body: some View {
+        Button {
+            model.toggle(analysis)
+        } label: {
+            Label(model.isSpeaking ? "Stop" : "Read aloud",
+                  systemImage: model.isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(minWidth: 48, minHeight: 48)
+                .background(Color(.secondarySystemBackground), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color(.separator), lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        // No animation on the swap, so it's calm with or without Reduce Motion.
+        .transaction { $0.animation = nil }
+        .accessibilityLabel(model.isSpeaking ? "Stop reading aloud" : "Read aloud")
+        .accessibilityHint(model.isSpeaking ? "" : "Reads this result out loud")
+        .accessibilityIdentifier("result.readAloud")
+        .onDisappear { model.stop() }
+    }
+}
