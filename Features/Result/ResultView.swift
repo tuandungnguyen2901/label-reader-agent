@@ -5,6 +5,8 @@ struct ResultView: View {
     let analysis: LabelAnalysis
     /// The "I'm avoiding..." list, used to highlight matching allergen chips.
     var avoiding: [String] = []
+    /// When set, shows "Compare" so the user can pick a second product. Nil hides it.
+    var compareExplainer: (any LabelExplainer)? = nil
 
     @State private var filter: ResultFilter = .all
     @State private var collapsed: Set<Int> = []
@@ -20,6 +22,9 @@ struct ResultView: View {
                 }
                 filterPicker
                 cards
+                if let compareExplainer {
+                    CompareLink(first: analysis, avoiding: avoiding, explainer: compareExplainer)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
