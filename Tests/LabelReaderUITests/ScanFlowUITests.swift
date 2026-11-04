@@ -31,4 +31,25 @@ final class ScanFlowUITests: XCTestCase {
         XCTAssertTrue(analyze.waitForExistence(timeout: 5))
         XCTAssertTrue(analyze.isEnabled)
     }
+
+    /// The sample photo stands in for the system picker (empty library in the simulator) and runs real Vision OCR.
+    @MainActor
+    func testPickPhotoAndSeeResult() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UseMockExplainer", "-UITestSamplePhoto"]
+        app.launch()
+
+        let photo = app.buttons["scan.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        photo.tap()
+
+        XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 20))
+
+        // Back shows the text read from the photo, so the user can fix it.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let editor = app.textViews["scan.labelText"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        let text = (editor.value as? String ?? "").lowercased()
+        XCTAssertTrue(text.contains("sugar"), text)
+    }
 }

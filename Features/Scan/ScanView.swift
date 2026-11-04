@@ -1,15 +1,18 @@
+import PhotosUI
 import SwiftUI
 
-/// Paste (later: scan or pick) a label, add what you're avoiding, and get the explanation.
+/// Pick a photo of a label or paste its text, add what you're avoiding, and get the explanation.
 struct ScanView: View {
     @Bindable var model: ScanViewModel
     @FocusState private var focused: Field?
+    @State private var photoItem: PhotosPickerItem?
 
     private enum Field { case label, avoiding }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                photoButton
                 labelSection
                 avoidingSection
                 if let message = model.errorMessage {
@@ -39,6 +42,49 @@ struct ScanView: View {
             get: { model.analysis != nil },
             set: { if !$0 { model.dismissResult() } }
         )
+    }
+
+    @ViewBuilder
+    private var photoButton: some View {
+        #if DEBUG
+        if SamplePhoto.isEnabled {
+            Button {
+                focused = nil
+                model.readPhoto { SamplePhoto.pngData() }
+            } label: {
+                photoButtonLabel
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.isReadingPhoto || model.isLoading)
+            .accessibilityIdentifier("scan.photo")
+        } else {
+            photoPicker
+        }
+        #else
+        photoPicker
+        #endif
+    }
+
+    private var photoPicker: some View {
+        PhotosPicker(selection: $photoItem, matching: .images, photoLibrary: .shared()) {
+            photoButtonLabel
+        }
+        .buttonStyle(.bordered)
+        .disabled(model.isReadingPhoto || model.isLoading)
+        .accessibilityHint("Reads the ingredients from a photo. The photo stays on your phone.")
+        .accessibilityIdentifier("scan.photo")
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            focused = nil
+            photoItem = nil
+            model.readPhoto { try await item.loadTransferable(type: Data.self) }
+        }
+    }
+
+    private var photoButtonLabel: some View {
+        Label("Choose a photo", systemImage: "photo.on.rectangle")
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 48)
     }
 
     private var labelSection: some View {
@@ -120,7 +166,18 @@ struct ScanView: View {
 
     @ViewBuilder
     private var analyzeButton: some View {
-        if model.isLoading {
+        if model.isReadingPhoto {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Reading the photo...")
+                Spacer()
+                Button("Stop") { model.cancel() }
+                    .frame(minHeight: 48)
+                    .accessibilityIdentifier("scan.stop")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("scan.readingPhoto")
+        } else if model.isLoading {
             HStack(spacing: 12) {
                 ProgressView()
                 Text("Reading the label...")

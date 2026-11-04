@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// Drives the Scan screen: label text in, analysis out.
 ///
@@ -26,13 +27,24 @@ final class ScanViewModel {
         didSet { defaults.set(avoidingText, forKey: Self.avoidingDefaultsKey) }
     }
 
+    /// True while a picked photo is being loaded and read on device.
+    private(set) var isReadingPhoto = false
+    /// Every readable line from the last photo, Nutrition Facts included. Nil for typed or pasted text.
+    private(set) var photoFullText: String?
+
     private let explainer: any LabelExplainer
+    private let recognizer: any TextRecognizer
     private let defaults: UserDefaults
     private var task: Task<Void, Never>?
     private var generation = 0
 
-    init(explainer: any LabelExplainer, defaults: UserDefaults = .standard) {
+    init(
+        explainer: any LabelExplainer,
+        recognizer: any TextRecognizer = VisionTextRecognizer(),
+        defaults: UserDefaults = .standard
+    ) {
         self.explainer = explainer
+        self.recognizer = recognizer
         self.defaults = defaults
         self.avoidingText = defaults.string(forKey: Self.avoidingDefaultsKey) ?? ""
     }
@@ -41,7 +53,7 @@ final class ScanViewModel {
     var avoiding: [String] { Self.parseAvoiding(avoidingText) }
 
     /// True when there's something to explain.
-    var canAnalyze: Bool { !labelText.trimmed.isEmpty && state != .loading }
+    var canAnalyze: Bool { !labelText.trimmed.isEmpty && state != .loading && !isReadingPhoto }
 
     var isLoading: Bool { state == .loading }
 
@@ -99,11 +111,60 @@ final class ScanViewModel {
         return newTask
     }
 
-    /// Stops a running request and goes back to the form.
+    /// Reads a picked photo on device, puts the ingredient text in the editor, and explains it.
+    ///
+    /// `load` returns the image data (nil if the photo couldn't be loaded). Only the extracted text is ever sent on.
+    @discardableResult
+    func readPhoto(_ load: @escaping @Sendable () async throws -> Data?) -> Task<Void, Never> {
+        task?.cancel()
+        generation += 1
+        let myGeneration = generation
+        state = .idle
+        isReadingPhoto = true
+        let recognizer = recognizer
+        let newTask = Task { [weak self] in
+            let outcome: Result<CleanedLabel, OCRError>
+            do {
+                outcome = .success(try await Self.recognize(load: load, with: recognizer))
+            } catch is CancellationError {
+                return
+            } catch let error as OCRError {
+                outcome = .failure(error)
+            } catch {
+                outcome = .failure(.unreadableImage)
+            }
+            guard let self, self.generation == myGeneration, !Task.isCancelled else { return }
+            self.isReadingPhoto = false
+            switch outcome {
+            case .success(let cleaned):
+                self.labelText = cleaned.ingredientText
+                self.photoFullText = cleaned.fullText
+                self.task = nil // so analyze() doesn't cancel this task
+                await self.analyze().value
+            case .failure(let error):
+                self.state = .error(error.errorDescription ?? Self.genericError)
+            }
+        }
+        task = newTask
+        return newTask
+    }
+
+    /// Photo data → cleaned label text, off the main actor.
+    private nonisolated static func recognize(
+        load: @Sendable () async throws -> Data?,
+        with recognizer: any TextRecognizer
+    ) async throws -> CleanedLabel {
+        guard let data = try await load(), let image = UIImage(data: data) else { throw OCRError.unreadableImage }
+        try Task.checkCancellation()
+        return try await recognizer.readLabel(from: image)
+    }
+
+    /// Stops a running request or photo read and goes back to the form.
     func cancel() {
         task?.cancel()
         task = nil
         generation += 1
+        isReadingPhoto = false
         if state == .loading { state = .idle }
     }
 
@@ -117,6 +178,7 @@ final class ScanViewModel {
     func reset() {
         dismissResult()
         labelText = ""
+        photoFullText = nil
     }
 
     static let genericError = "Something went wrong. Try again."

@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import LabelReader
 
@@ -180,5 +181,89 @@ final class ScanViewModelTests: XCTestCase {
         vm.labelText = "sugar"
         await vm.analyze().value
         XCTAssertNotNil(vm.analysis)
+    }
+
+    // MARK: - Photo
+
+    private static let tinyPNG: Data = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { ctx in
+        UIColor.white.setFill()
+        ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+    }
+
+    func testPhotoFillsTextKeepsFullTextAndExplains() async {
+        let recognizer = StubTextRecognizer(lines: ["Ingredients: water, sugar,", "salt.", "Nutrition Facts", "Sodium 5mg"])
+        let vm = ScanViewModel(explainer: MockExplainer(), recognizer: recognizer, defaults: defaults)
+        let data = Self.tinyPNG
+        let task = vm.readPhoto { data }
+        XCTAssertTrue(vm.isReadingPhoto)
+        XCTAssertFalse(vm.canAnalyze)
+        await task.value
+        XCTAssertFalse(vm.isReadingPhoto)
+        XCTAssertTrue(vm.labelText.lowercased().hasPrefix("ingredients: water, sugar"), vm.labelText)
+        XCTAssertFalse(vm.labelText.contains("Sodium"), "Nutrition Facts stay out of the ingredient text")
+        XCTAssertTrue(vm.photoFullText?.contains("Sodium 5mg") == true)
+        XCTAssertEqual(vm.analysis?.ingredients.map(\.name.localizedLowercase), ["water", "sugar", "salt"])
+    }
+
+    func testPhotoThatCannotLoadShowsFriendlyError() async {
+        let vm = ScanViewModel(explainer: MockExplainer(), recognizer: StubTextRecognizer(lines: ["sugar"]), defaults: defaults)
+        await vm.readPhoto { nil }.value
+        XCTAssertEqual(vm.errorMessage, OCRError.unreadableImage.errorDescription)
+        XCTAssertFalse(vm.isReadingPhoto)
+        await vm.readPhoto { Data("not an image".utf8) }.value
+        XCTAssertEqual(vm.errorMessage, OCRError.unreadableImage.errorDescription)
+    }
+
+    func testPhotoWithNoTextShowsFriendlyErrorAndKeepsTypedText() async {
+        let explainer = GatedExplainer()
+        let vm = ScanViewModel(explainer: explainer, recognizer: StubTextRecognizer(lines: ["", "•", "12"]), defaults: defaults)
+        vm.labelText = "typed before"
+        let data = Self.tinyPNG
+        await vm.readPhoto { data }.value
+        XCTAssertEqual(vm.errorMessage, OCRError.noText.errorDescription)
+        XCTAssertEqual(vm.labelText, "typed before")
+        let count = await explainer.requests.count
+        XCTAssertEqual(count, 0, "Nothing is sent when no text was read")
+    }
+
+    func testPhotoRecognizerFailureShowsFriendlyError() async {
+        let vm = ScanViewModel(
+            explainer: MockExplainer(), recognizer: StubTextRecognizer(lines: [], error: .failed), defaults: defaults)
+        let data = Self.tinyPNG
+        await vm.readPhoto { data }.value
+        XCTAssertEqual(vm.errorMessage, OCRError.failed.errorDescription)
+    }
+
+    func testCancelWhileReadingPhotoGoesBackToForm() async {
+        let vm = ScanViewModel(explainer: MockExplainer(), recognizer: StubTextRecognizer(lines: ["sugar"]), defaults: defaults)
+        let data = Self.tinyPNG
+        let task = vm.readPhoto {
+            try await Task.sleep(for: .seconds(5))
+            return data
+        }
+        XCTAssertTrue(vm.isReadingPhoto)
+        vm.cancel()
+        XCTAssertFalse(vm.isReadingPhoto)
+        await task.value
+        XCTAssertEqual(vm.state, .idle)
+        XCTAssertEqual(vm.labelText, "")
+    }
+
+    func testResetClearsPhotoText() async {
+        let vm = ScanViewModel(explainer: MockExplainer(), recognizer: StubTextRecognizer(lines: ["Ingredients: sugar"]), defaults: defaults)
+        let data = Self.tinyPNG
+        await vm.readPhoto { data }.value
+        XCTAssertNotNil(vm.photoFullText)
+        vm.reset()
+        XCTAssertNil(vm.photoFullText)
+    }
+
+    /// The DEBUG sample photo goes through real Vision OCR and the mock explainer.
+    func testSamplePhotoThroughRealVision() async {
+        let vm = ScanViewModel(explainer: MockExplainer(), recognizer: VisionTextRecognizer(), defaults: defaults)
+        await vm.readPhoto { SamplePhoto.pngData() }.value
+        let names = vm.analysis?.ingredients.map(\.name.localizedLowercase) ?? []
+        XCTAssertTrue(names.contains("sugar"), "got \(names) from \(vm.labelText)")
+        XCTAssertTrue(names.contains("salt"), "got \(names)")
     }
 }

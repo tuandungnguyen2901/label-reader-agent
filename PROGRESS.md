@@ -9,7 +9,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [x] 4. OCR text cleanup (`OCRTextCleaner`) + unit tests; Vision OCR service (`VNRecognizeTextRequest`)
 - [x] 5. Scan feature: paste text input, "I'm avoiding..." field, view model states (idle/loading/result/error) + unit tests
 - [x] 6. Result screen: headline, summary, verdict, allergen chips, ingredient cards (open by default), filter All / Worth knowing
-- [ ] 7. Photo library pick + Vision OCR flow
+- [x] 7. Photo library pick + Vision OCR flow
 - [ ] 8. Camera scan: DataScanner when supported/available, graceful fallback (simulator)
 - [ ] 9. UI test: paste text → result → toggle filter
 - [ ] 10. Settings: A-/A+ text size control (persisted), privacy note, explainer config
@@ -32,7 +32,7 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - [ ] 16. docs/BACKEND.md backend contract
 - [ ] 17. App icon + launch screen
 - [ ] 18. README: setup, run, test
-- [ ] 19. Final verification: zero warnings, all tests on iPhone 16 + iPhone 11, DoD checklist
+- [ ] 19. Final verification: zero warnings, all tests on iPhone 16 (iPhone 11 sim testing dropped per spec), DoD checklist
 
 ## Log
 - Run 1 (2026-11-04): Task 1 done. Hand-written `LabelReader.xcodeproj` (objectVersion 77, file-system-synchronized
@@ -92,6 +92,17 @@ Spec: PROMPT.md. One task per run, highest priority first.
   Checked by screenshot in the simulator (temporary UI test, not committed), in light mode at default size and in
   dark mode at AccessibilityXXXL.
   **Next:** Task 7 (Photo library pick + Vision OCR flow).
+- Run 7 (2026-11-04): Task 7 done. This run finished the uncommitted draft from an interrupted run. The Scan screen
+  has a "Choose a photo" button (PhotosPicker, 48pt, id `scan.photo`). `ScanViewModel.readPhoto` loads the image data,
+  runs on-device Vision OCR through the injected `TextRecognizer`, and puts the cleaned ingredient text in the editor
+  so the user can fix it. It keeps `photoFullText` (Nutrition Facts included) for Purchased, then explains the text.
+  You can Stop while the photo is being read. If the image can't be read or has no text, you get a friendly error,
+  the typed text stays, and nothing is sent. Only the text ever leaves the photo step. A DEBUG-only `SamplePhoto`
+  (`-UITestSamplePhoto`) renders a label image as a stand-in for the empty simulator photo library; it still goes
+  through real Vision OCR. 7 new view-model tests (one uses real Vision) + UI test `testPickPhotoAndSeeResult`.
+  102 unit + 3 UI tests pass on iPhone 16 (iOS 26.3) with zero compiler warnings. Checked the Scan screen in the
+  simulator by screenshot. From now on, tests run on the iPhone 16 simulator only (spec change).
+  **Next:** Task 8 (Camera scan: DataScanner when supported/available, fallback in simulator).
 
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
