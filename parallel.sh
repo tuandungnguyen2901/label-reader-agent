@@ -12,6 +12,14 @@ LOGS="$ROOT/logs"; mkdir -p "$LOGS" "$WT"
 LOCK="$WT/.merge.lock"
 TOOLS="Read,Write,Edit,Glob,Grep,Bash(xcodebuild:*),Bash(xcrun:*),Bash(swift:*),Bash(git:*),Bash(mkdir:*),Bash(ls:*),Bash(cat:*),Bash(find:*),Bash(grep:*),Bash(plutil:*),Bash(mv:*),Bash(cp:*),Bash(touch:*),Bash(head:*),Bash(tail:*),Bash(sed:*),Bash(python3:*)"
 say() { echo "[$(date +%T)] $*"; }
+# wait until no agent run for this stream is still going (e.g. orphaned by a relaunch)
+wait_idle() { while pgrep -f "claude -p # Workstream: $1" >/dev/null; do sleep 20; done; }
+# bring loop/spec/tooling files in a worktree up to date with agent-build (agents don't edit these)
+sync_infra() {
+  local dir=$1
+  git -C "$dir" checkout agent-build -- PROMPT.md loop.sh parallel.sh monitor.sh watch-loops.sh tools .gitignore 2>/dev/null
+  git -C "$dir" diff --cached --quiet || git -C "$dir" commit -q -m "Sync loop/spec tooling from agent-build" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+}
 
 runtime() { xcrun simctl list runtimes | grep "^iOS" | tail -1 | awk '{print $NF}'; }
 mksims() { # suffix
@@ -63,6 +71,7 @@ feature() {
   local s=$1 base=$2 dir="$WT/$1"
   [ -d "$dir" ] || git -C "$ROOT" worktree add -q "$dir" -b "feature/$s" "$base"
   mksims "$s"
+  wait_idle "$s"; sync_infra "$dir"
   say "starting $s loop in $dir (from $base)"
   (cd "$dir" && ./loop.sh "$s") >"$LOGS/stream-$s.log" 2>&1 || { say "$s loop stopped without finishing; see $LOGS/stream-$s.log"; return 1; }
   merge_stream "$s" "feature/$s"
@@ -73,7 +82,8 @@ mksims main
 [ -d "$MAINWT" ] || git -C "$ROOT" worktree add -q "$MAINWT" main
 
 # wait for any orphaned core run from the old loop to finish, then start core
-while pgrep -f "claude -p # (Mission|Workstream: core)" >/dev/null; do sleep 20; done
+while pgrep -f "claude -p # Mission" >/dev/null; do sleep 20; done
+wait_idle core
 git -C "$ROOT" push -q origin agent-build 2>/dev/null
 say "starting core loop"
 ( cd "$ROOT" && ./loop.sh core >"$LOGS/stream-core.log" 2>&1 && merge_stream core agent-build ) &
