@@ -13,6 +13,8 @@ struct ResultView: View {
     var purchaseShelfItemID: UUID? = nil
     /// Set when this result is a Shelf item, so Compare uses its saved name.
     var compareShelfSource: CompareShelfSource? = nil
+    /// Shown above the headline (for example a Shelf item's name and Rescan at large text sizes).
+    var topContent: AnyView? = nil
 
     @State private var filter: ResultFilter = .all
     @State private var collapsed: Set<Int> = []
@@ -22,6 +24,7 @@ struct ResultView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let topContent { topContent }
                 header
                 AskMoreButton(topic: "this product", prompt: AskAIPromptBuilder().prompt(for: analysis), accessibilityID: "result.askMore")
                 if let purchaseName {

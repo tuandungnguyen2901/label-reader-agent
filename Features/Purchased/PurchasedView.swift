@@ -269,6 +269,7 @@ struct BodyWeightField: View {
     @AppStorage(PurchaseTracker.bodyWeightDefaultsKey) private var bodyWeightKg: Double = 0
     @AppStorage(PurchaseTracker.bodyWeightUnitDefaultsKey) private var unitRaw: String = BodyWeightUnit.kg.rawValue
     @State private var text = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var unit: BodyWeightUnit { BodyWeightUnit(rawValue: unitRaw) ?? .kg }
 
@@ -279,7 +280,9 @@ struct BodyWeightField: View {
             Text("Stays on this phone.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 12) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 TextField("Weight", text: $text)
                     .keyboardType(.decimalPad)
                     .textFieldStyle(.roundedBorder)

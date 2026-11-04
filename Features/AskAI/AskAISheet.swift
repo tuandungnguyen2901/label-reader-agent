@@ -67,6 +67,7 @@ struct AskAISheet: View {
                 }
             }
         }
+        .sheetTextSize()
         .onChange(of: model.status) { _, newValue in
             if let newValue { AccessibilityNotification.Announcement(newValue).post() }
         }

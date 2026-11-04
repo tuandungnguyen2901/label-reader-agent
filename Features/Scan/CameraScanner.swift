@@ -117,6 +117,7 @@ struct CameraScanSheet: View {
                     }
                 }
         }
+        .sheetTextSize()
     }
 
     private func capture() async {

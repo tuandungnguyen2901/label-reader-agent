@@ -204,25 +204,11 @@ struct ScanView: View {
     @ViewBuilder
     private var analyzeButton: some View {
         if model.isReadingPhoto {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Reading the photo...")
-                Spacer()
-                Button("Stop") { model.cancel() }
-                    .frame(minHeight: 48)
-                    .accessibilityIdentifier("scan.stop")
-            }
+            ProgressRow(text: "Reading the photo...", stopID: "scan.stop") { model.cancel() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("scan.readingPhoto")
         } else if model.isLoading {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Reading the label...")
-                Spacer()
-                Button("Stop") { model.cancel() }
-                    .frame(minHeight: 48)
-                    .accessibilityIdentifier("scan.stop")
-            }
+            ProgressRow(text: "Reading the label...", stopID: "scan.stop") { model.cancel() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("scan.loading")
         } else {

@@ -72,5 +72,6 @@ struct CompareShelfPicker: View {
                 }
             }
         }
+        .sheetTextSize()
     }
 }

@@ -178,14 +178,8 @@ struct CompareSecondInput: View {
     @ViewBuilder
     private var analyzeButton: some View {
         if busy {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text(scan.isReadingPhoto ? "Reading the photo..." : "Reading the label...")
-                Spacer()
-                Button("Stop") { scan.cancel() }
-                    .frame(minHeight: 48)
-                    .accessibilityIdentifier("compare.second.stop")
-            }
+            ProgressRow(text: scan.isReadingPhoto ? "Reading the photo..." : "Reading the label...",
+                        stopID: "compare.second.stop") { scan.cancel() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("compare.second.loading")
         } else {
