@@ -67,6 +67,7 @@ struct ScanView: View {
                 .frame(maxWidth: .infinity, minHeight: 48)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Color("AccentFill"))
         .disabled(model.isReadingPhoto || model.isLoading)
         .accessibilityHint("Point the camera at the ingredients. The photo stays on your phone.")
         .accessibilityIdentifier("scan.camera")
@@ -204,25 +205,11 @@ struct ScanView: View {
     @ViewBuilder
     private var analyzeButton: some View {
         if model.isReadingPhoto {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Reading the photo...")
-                Spacer()
-                Button("Stop") { model.cancel() }
-                    .frame(minHeight: 48)
-                    .accessibilityIdentifier("scan.stop")
-            }
+            ProgressRow(text: "Reading the photo...", stopID: "scan.stop") { model.cancel() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("scan.readingPhoto")
         } else if model.isLoading {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text("Reading the label...")
-                Spacer()
-                Button("Stop") { model.cancel() }
-                    .frame(minHeight: 48)
-                    .accessibilityIdentifier("scan.stop")
-            }
+            ProgressRow(text: "Reading the label...", stopID: "scan.stop") { model.cancel() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("scan.loading")
         } else {
@@ -235,6 +222,7 @@ struct ScanView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(!model.canAnalyze)
             .accessibilityIdentifier("scan.analyze")
         }

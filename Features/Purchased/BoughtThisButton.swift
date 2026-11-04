@@ -8,6 +8,7 @@ struct BoughtThisButton: View {
     var shelfItemID: UUID? = nil
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var bought: PurchasedItem?
 
     var body: some View {
@@ -22,7 +23,9 @@ struct BoughtThisButton: View {
             .accessibilityIdentifier("result.buy")
 
             if let bought, !bought.isDeleted, bought.modelContext != nil {
-                HStack(spacing: 12) {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     Label(confirmation(bought), systemImage: "checkmark.circle")
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, alignment: .leading)

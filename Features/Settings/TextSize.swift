@@ -72,3 +72,29 @@ extension View {
     /// Use once, at the root, so every screen follows the A- / A+ setting.
     func appTextSize() -> some View { modifier(AppTextSizeModifier()) }
 }
+
+/// Applies the saved A- / A+ step inside a sheet or full-screen cover. Presented content can't rely on inheriting
+/// the root's adjusted size, so it reads the system size from UIKit and adds the same step (same result either way).
+struct SheetTextSizeModifier: ViewModifier {
+    @AppStorage(TextSize.stepDefaultsKey) private var step = 0
+    @State private var systemSize = SheetTextSizeModifier.currentSystemSize()
+
+    func body(content: Content) -> some View {
+        content
+            .dynamicTypeSize(TextSize.adjusted(systemSize, step: step))
+            .environment(\.systemDynamicTypeSize, systemSize)
+            .onReceive(NotificationCenter.default.publisher(for: UIContentSizeCategory.didChangeNotification)) { _ in
+                systemSize = Self.currentSystemSize()
+            }
+    }
+
+    @MainActor
+    static func currentSystemSize() -> DynamicTypeSize {
+        DynamicTypeSize(UIApplication.shared.preferredContentSizeCategory) ?? .large
+    }
+}
+
+extension View {
+    /// Use on the content of every sheet and full-screen cover, so A- / A+ applies there too.
+    func sheetTextSize() -> some View { modifier(SheetTextSizeModifier()) }
+}

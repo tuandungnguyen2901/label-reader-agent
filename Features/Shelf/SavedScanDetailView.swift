@@ -10,6 +10,7 @@ struct SavedScanDetailView: View {
     @State private var rescan: RescanViewModel?
     @State private var isRenaming = false
     @State private var draftName = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
@@ -17,12 +18,17 @@ struct SavedScanDetailView: View {
                 // Deleted elsewhere (for example "Delete all" in Settings) while open.
                 ContentUnavailableView("Deleted", systemImage: "trash", description: Text("This scan is gone."))
             } else if let analysis = item.analysis {
+                // At accessibility sizes a pinned bottom bar would cover most of the screen, so it scrolls with the result.
+                let inline = dynamicTypeSize.isAccessibilitySize
                 ResultView(
                     analysis: analysis, avoiding: scanModel.avoiding, compareExplainer: scanModel.explainer,
                     purchaseName: item.name, purchaseShelfItemID: item.id,
-                    compareShelfSource: CompareShelfSource(id: item.id, name: item.name)
+                    compareShelfSource: CompareShelfSource(id: item.id, name: item.name),
+                    topContent: inline ? AnyView(infoBar(analysis, inline: true)) : nil
                 )
-                    .safeAreaInset(edge: .bottom) { infoBar(analysis) }
+                    .safeAreaInset(edge: .bottom) {
+                        if !inline { infoBar(analysis, inline: false) }
+                    }
             } else {
                 ContentUnavailableView {
                     Label("Can't open this one", systemImage: "exclamationmark.triangle")
@@ -80,7 +86,7 @@ struct SavedScanDetailView: View {
         Binding(get: { rescan != nil }, set: { if !$0 { rescan?.cancel(); rescan = nil } })
     }
 
-    private func infoBar(_ analysis: LabelAnalysis) -> some View {
+    private func infoBar(_ analysis: LabelAnalysis, inline: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -105,13 +111,14 @@ struct SavedScanDetailView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .accessibilityHint("Scan the label again and see what changed.")
             .accessibilityIdentifier("shelf.detail.rescan")
         }
-        .padding(.horizontal)
+        .padding(.horizontal, inline ? 0 : 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bar)
+        .background(inline ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.bar))
     }
 
     private func startRescan(_ analysis: LabelAnalysis) {

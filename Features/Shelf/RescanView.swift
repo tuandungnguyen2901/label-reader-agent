@@ -28,12 +28,14 @@ struct RescanView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     if model.diff == nil {
                         Button("Cancel") { dismiss() }
+                            .frame(minWidth: 48, minHeight: 48)
                             .accessibilityIdentifier("rescan.cancel")
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.diff != nil {
                         Button("Done") { dismiss() }
+                            .frame(minWidth: 48, minHeight: 48)
                             .accessibilityIdentifier("rescan.done")
                     }
                 }
@@ -49,6 +51,7 @@ struct RescanView: View {
                 }
             }
         }
+        .sheetTextSize()
     }
 
     // MARK: Form
@@ -68,6 +71,7 @@ struct RescanView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(model.isReadingPhoto || model.isLoading)
             .accessibilityIdentifier("rescan.camera")
 
@@ -136,14 +140,8 @@ struct RescanView: View {
         }
 
         if model.isReadingPhoto || model.isLoading {
-            HStack(spacing: 12) {
-                ProgressView()
-                Text(model.isReadingPhoto ? "Reading the photo..." : "Reading the label...")
-                Spacer()
-                Button("Stop") { model.cancel() }
-                    .frame(minHeight: 48)
-                    .accessibilityIdentifier("rescan.stop")
-            }
+            ProgressRow(text: model.isReadingPhoto ? "Reading the photo..." : "Reading the label...",
+                        stopID: "rescan.stop") { model.cancel() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("rescan.loading")
         } else {
@@ -156,6 +154,7 @@ struct RescanView: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(!model.canRescan)
             .accessibilityIdentifier("rescan.run")
         }

@@ -27,26 +27,31 @@ final class PurchasedUndo {
 /// Bottom bar with the last change and an Undo button.
 struct UndoBar: View {
     let undo: PurchasedUndo
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if let message = undo.message {
-            HStack(spacing: 12) {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+            layout {
                 Text(message)
                     .font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("purchased.undo.message")
-                Button("Undo") { undo.undo() }
-                    .font(.headline)
-                    .frame(minWidth: 48, minHeight: 48)
-                    .accessibilityIdentifier("purchased.undo")
-                Button {
-                    undo.clear()
-                } label: {
-                    Image(systemName: "xmark")
+                HStack(spacing: 12) {
+                    Button("Undo") { undo.undo() }
+                        .font(.headline)
                         .frame(minWidth: 48, minHeight: 48)
+                        .accessibilityIdentifier("purchased.undo")
+                    Button {
+                        undo.clear()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .frame(minWidth: 48, minHeight: 48)
+                    }
+                    .accessibilityLabel("Dismiss")
+                    .accessibilityIdentifier("purchased.undo.dismiss")
                 }
-                .accessibilityLabel("Dismiss")
-                .accessibilityIdentifier("purchased.undo.dismiss")
             }
             .padding(.horizontal)
             .padding(.vertical, 6)
@@ -148,33 +153,37 @@ struct AteSomeSheet: View {
     let onLog: (Double) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var servings: Double = 1
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(item.name)
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-                if let size = item.nutrition?.servingSize {
-                    Text("1 serving = \(size)")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(item.name)
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    if let size = item.nutrition?.servingSize {
+                        Text("1 serving = \(size)")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
+                    AmountStepper(value: $servings, unitName: "serving", idPrefix: "purchased.ate")
+                    Button {
+                        onLog(servings)
+                        dismiss()
+                    } label: {
+                        Text("Log \(AmountFormat.servings(servings))")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color("AccentFill"))
+                    .accessibilityIdentifier("purchased.ate.save")
                 }
-                AmountStepper(value: $servings, unitName: "serving", idPrefix: "purchased.ate")
-                Button {
-                    onLog(servings)
-                    dismiss()
-                } label: {
-                    Text("Log \(AmountFormat.servings(servings))")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("purchased.ate.save")
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
             }
-            .padding()
             .navigationTitle("I ate some")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -185,7 +194,8 @@ struct AteSomeSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .sheetTextSize()
     }
 }
 

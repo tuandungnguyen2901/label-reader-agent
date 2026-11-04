@@ -1,0 +1,9 @@
+Label Reader: a SwiftUI iOS 17+ app that explains food ingredient labels in plain words.
+Input by camera (DataScanner), photo pick (Vision OCR on device), or paste, with an optional "I'm avoiding..." list.
+Result: headline, summary, verdict, allergen chips, ingredient cards (open by default), All / Worth knowing filter, Read aloud.
+Compare: deterministic CompareEngine picks the better product with short reasons and optional unit-price verdicts.
+My Shelf: SwiftData auto-save, search, pin, delete, offline re-open, Rescan with a "What changed" diff, avoid-list re-check.
+Ask an AI hands a previewed prompt to ChatGPT / Claude / Gemini; Purchased tracks label-only nutrient totals and sourced additive limits.
+Accessible: Dynamic Type to AccessibilityXXXL with in-app A- / A+, VoiceOver labels, 48pt targets, dark mode, Reduce Motion.
+Explanations come via a Claude proxy (docs/BACKEND.md, no key in the app); MockExplainer keeps everything working offline.
+Needs a human: deploy the proxy and set LRProxyURL, set signing, and test the live camera on a real iPhone.

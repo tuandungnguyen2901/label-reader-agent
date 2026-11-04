@@ -60,6 +60,7 @@ struct PurchasedItemView: View {
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color("AccentFill"))
                 .accessibilityIdentifier("purchased.detail.ate")
 
                 logsSection
@@ -153,6 +154,7 @@ private struct LogRow: View {
     let onDelete: () -> Void
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if !log.isDeleted, log.modelContext != nil {
@@ -160,7 +162,9 @@ private struct LogRow: View {
                 Text(log.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                HStack(spacing: 8) {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                layout {
                     AmountStepper(value: servingsBinding, unitName: "serving", idPrefix: "purchased.log")
                     Button(role: .destructive, action: onDelete) {
                         Image(systemName: "trash")

@@ -67,6 +67,7 @@ struct AskAISheet: View {
                 }
             }
         }
+        .sheetTextSize()
         .onChange(of: model.status) { _, newValue in
             if let newValue { AccessibilityNotification.Announcement(newValue).post() }
         }
@@ -147,6 +148,7 @@ struct AskAISheet: View {
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color("AccentFill"))
             .disabled(model.isSending)
             .accessibilityHint(model.sendHint)
             .accessibilityIdentifier("askai.send")
