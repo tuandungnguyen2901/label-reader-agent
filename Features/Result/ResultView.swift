@@ -7,6 +7,8 @@ struct ResultView: View {
     var avoiding: [String] = []
     /// When set, shows "Compare" so the user can pick a second product. Nil hides it.
     var compareExplainer: (any LabelExplainer)? = nil
+    /// Set when this result is a Shelf item, so Compare uses its saved name.
+    var compareShelfSource: CompareShelfSource? = nil
 
     @State private var filter: ResultFilter = .all
     @State private var collapsed: Set<Int> = []
@@ -24,7 +26,7 @@ struct ResultView: View {
                 filterPicker
                 cards
                 if let compareExplainer {
-                    CompareLink(first: analysis, avoiding: avoiding, explainer: compareExplainer)
+                    CompareLink(first: analysis, avoiding: avoiding, explainer: compareExplainer, shelfSource: compareShelfSource)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
