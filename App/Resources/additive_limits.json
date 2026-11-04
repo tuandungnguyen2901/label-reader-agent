@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "updated": "2026-11-04",
+  "note": "General reference values for healthy adults. Only well-known, published values are listed. If a value could not be verified, it is left out.",
+  "dailyReferences": [
+    {
+      "nutrient": "addedSugar",
+      "amount": 50,
+      "unit": "g",
+      "label": "FDA Daily Value",
+      "source": "FDA",
+      "url": "https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels"
+    },
+    {
+      "nutrient": "sodium",
+      "amount": 2300,
+      "unit": "mg",
+      "label": "FDA Daily Value",
+      "source": "FDA",
+      "url": "https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels"
+    },
+    {
+      "nutrient": "saturatedFat",
+      "amount": 20,
+      "unit": "g",
+      "label": "FDA Daily Value",
+      "source": "FDA",
+      "url": "https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels"
+    },
+    {
+      "nutrient": "caffeine",
+      "amount": 400,
+      "unit": "mg",
+      "label": "FDA: about 400 mg a day for most healthy adults",
+      "source": "FDA",
+      "url": "https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much"
+    }
+  ],
+  "additives": [
+    {
+      "id": "aspartame",
+      "name": "Aspartame",
+      "aliases": ["aspartame", "e951", "e 951"],
+      "adiMgPerKgBodyWeight": 40,
+      "limitText": "EFSA ADI 40 mg/kg body weight/day",
+      "source": "EFSA",
+      "url": "https://www.efsa.europa.eu/en/topics/topic/aspartame",
+      "compareStatedAmounts": true
+    },
+    {
+      "id": "sucralose",
+      "name": "Sucralose",
+      "aliases": ["sucralose", "e955", "e 955"],
+      "adiMgPerKgBodyWeight": 5,
+      "limitText": "FDA ADI 5 mg/kg body weight/day",
+      "source": "FDA",
+      "url": "https://www.fda.gov/food/food-additives-petitions/aspartame-and-other-sweeteners-food",
+      "compareStatedAmounts": true
+    },
+    {
+      "id": "acesulfame-k",
+      "name": "Acesulfame K",
+      "aliases": ["acesulfame", "ace-k", "e950", "e 950"],
+      "adiMgPerKgBodyWeight": 15,
+      "limitText": "FDA ADI 15 mg/kg body weight/day",
+      "source": "FDA",
+      "url": "https://www.fda.gov/food/food-additives-petitions/aspartame-and-other-sweeteners-food",
+      "compareStatedAmounts": true
+    },
+    {
+      "id": "saccharin",
+      "name": "Saccharin",
+      "aliases": ["saccharin", "e954", "e 954"],
+      "adiMgPerKgBodyWeight": 15,
+      "limitText": "FDA ADI 15 mg/kg body weight/day",
+      "source": "FDA",
+      "url": "https://www.fda.gov/food/food-additives-petitions/aspartame-and-other-sweeteners-food",
+      "compareStatedAmounts": true
+    },
+    {
+      "id": "allura-red",
+      "name": "Allura Red (Red 40)",
+      "aliases": ["allura red", "red 40", "red no. 40", "fd&c red", "e129", "e 129"],
+      "adiMgPerKgBodyWeight": 7,
+      "limitText": "EFSA ADI 7 mg/kg body weight/day",
+      "source": "EFSA",
+      "url": "https://www.efsa.europa.eu/en/topics/topic/food-colours",
+      "compareStatedAmounts": true
+    },
+    {
+      "id": "tartrazine",
+      "name": "Tartrazine (Yellow 5)",
+      "aliases": ["tartrazine", "yellow 5", "yellow no. 5", "e102", "e 102"],
+      "adiMgPerKgBodyWeight": 7.5,
+      "limitText": "EFSA ADI 7.5 mg/kg body weight/day",
+      "source": "EFSA",
+      "url": "https://www.efsa.europa.eu/en/topics/topic/food-colours",
+      "compareStatedAmounts": true
+    },
+    {
+      "id": "nitrite",
+      "name": "Nitrites",
+      "aliases": ["nitrite", "e249", "e250", "e 249", "e 250"],
+      "adiMgPerKgBodyWeight": 0.07,
+      "limitText": "EFSA ADI 0.07 mg/kg body weight/day, as nitrite ion",
+      "source": "EFSA",
+      "url": "https://www.efsa.europa.eu/en/press/news/170615",
+      "compareStatedAmounts": false
+    }
+  ]
+}
