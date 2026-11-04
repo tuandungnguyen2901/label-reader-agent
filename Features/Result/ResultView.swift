@@ -5,6 +5,8 @@ struct ResultView: View {
     let analysis: LabelAnalysis
     /// The "I'm avoiding..." list, used to highlight matching allergen chips.
     var avoiding: [String] = []
+    /// When set, shows "Compare" so the user can pick a second product. Nil hides it.
+    var compareExplainer: (any LabelExplainer)? = nil
 
     @State private var filter: ResultFilter = .all
     @State private var collapsed: Set<Int> = []
@@ -15,11 +17,15 @@ struct ResultView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
+                AskMoreButton(topic: "this product", prompt: AskAIPromptBuilder().prompt(for: analysis), accessibilityID: "result.askMore")
                 if !analysis.allergens.isEmpty {
                     allergenSection
                 }
                 filterPicker
                 cards
+                if let compareExplainer {
+                    CompareLink(first: analysis, avoiding: avoiding, explainer: compareExplainer)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
@@ -120,7 +126,8 @@ struct ResultView: View {
                     IngredientCard(
                         ingredient: ingredient,
                         isExpanded: !collapsed.contains(ingredient.id),
-                        toggle: { toggle(ingredient.id) }
+                        toggle: { toggle(ingredient.id) },
+                        askPrompt: AskAIPromptBuilder().prompt(for: ingredient, in: analysis)
                     )
                 }
             }
@@ -184,6 +191,8 @@ struct IngredientCard: View {
     let ingredient: Ingredient
     let isExpanded: Bool
     let toggle: () -> Void
+    /// Prompt for the "Ask more" button. Nil hides the button.
+    var askPrompt: String? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Side by side normally; stacked at accessibility sizes so words never break mid-word.
@@ -238,6 +247,10 @@ struct IngredientCard: View {
                 row(title: "What it does", text: ingredient.whatItDoes)
                 row(title: "In your body", text: ingredient.inYourBody)
                 needIt
+                if let askPrompt {
+                    AskMoreButton(topic: ingredient.name, prompt: askPrompt,
+                                  accessibilityID: "result.card.\(ingredient.position).askMore")
+                }
             }
         }
         .padding(14)
