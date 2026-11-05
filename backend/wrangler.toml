@@ -1,0 +1,17 @@
+name = "label-reader-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Model used for explanations. The app waits 30 s, so keep latency in mind if you change it.
+CLAUDE_MODEL = "claude-opus-5-5"
+
+# Per-IP rate limit (Workers Rate Limiting). The proxy has no client auth, so keep this on.
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
+
+[observability]
+enabled = true

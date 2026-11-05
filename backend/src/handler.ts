@@ -1,0 +1,88 @@
+// Request handling with no SDK import, so it can be unit-tested with a fake explainer.
+
+export const MAX_LABEL_CHARS = 8000;
+export const MAX_AVOID = 20;
+export const MAX_AVOID_CHARS = 60;
+
+export interface ExplainRequest {
+  labelText: string;
+  avoiding: string[];
+  strict: boolean;
+}
+
+/** Result of one Claude call. `ok` carries the JSON text; the other kinds map to HTTP statuses. */
+export type ExplainResult =
+  | { kind: "ok"; json: string }
+  | { kind: "busy" } // rate limited upstream -> 429
+  | { kind: "timeout" } // -> 504
+  | { kind: "declined" } // safety refusal or truncated answer -> 502
+  | { kind: "error" }; // anything else -> 502
+
+export type Explain = (req: ExplainRequest) => Promise<ExplainResult>;
+
+export interface RateLimiter {
+  limit(opts: { key: string }): Promise<{ success: boolean }>;
+}
+
+const text = (body: string, status: number) =>
+  new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+/** Validates the body per docs/BACKEND.md. Returns the request or an error message. */
+export function parseBody(body: unknown): ExplainRequest | string {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return "Body must be a JSON object";
+  const b = body as Record<string, unknown>;
+  if (b.schemaVersion !== 1) return "Unsupported schemaVersion";
+  const labelText = typeof b.labelText === "string" ? b.labelText.trim() : "";
+  if (!labelText) return "labelText is required";
+  if (labelText.length > MAX_LABEL_CHARS) return "labelText is too long";
+  if (b.avoiding !== undefined && !Array.isArray(b.avoiding)) return "avoiding must be an array";
+  const seen = new Set<string>();
+  const avoiding: string[] = [];
+  for (const a of (b.avoiding as unknown[] | undefined) ?? []) {
+    if (typeof a !== "string") continue;
+    const item = a.trim().slice(0, MAX_AVOID_CHARS);
+    if (!item || seen.has(item.toLowerCase())) continue;
+    seen.add(item.toLowerCase());
+    avoiding.push(item);
+    if (avoiding.length === MAX_AVOID) break;
+  }
+  return { labelText, avoiding, strict: b.strict === true };
+}
+
+export async function handle(request: Request, explain: Explain, limiter?: RateLimiter): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (pathname === "/health" && request.method === "GET") return text("ok", 200);
+  if (pathname !== "/v1/explain") return text("Not found", 404);
+  if (request.method !== "POST") return text("Method not allowed", 405);
+
+  if (limiter) {
+    const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const { success } = await limiter.limit({ key });
+    if (!success) return text("Busy", 429);
+  }
+
+  const raw = await request.text();
+  if (raw.length > MAX_LABEL_CHARS * 2 + 4096) return text("Body too large", 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return text("Bad JSON", 400);
+  }
+  const parsed = parseBody(body);
+  if (typeof parsed === "string") return text(parsed, 400);
+
+  const result = await explain(parsed);
+  switch (result.kind) {
+    case "ok":
+      return new Response(result.json, { status: 200, headers: { "Content-Type": "application/json" } });
+    case "busy":
+      return text("Busy", 429);
+    case "timeout":
+      return text("Timeout", 504);
+    case "declined":
+      return text("Declined", 502);
+    default:
+      return text("Upstream error", 502);
+  }
+}

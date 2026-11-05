@@ -1,0 +1,89 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { handle, parseBody, MAX_LABEL_CHARS, MAX_AVOID } from "../src/handler.ts";
+import type { Explain, ExplainRequest, ExplainResult } from "../src/handler.ts";
+
+const ok: ExplainResult = { kind: "ok", json: '{"headline":"Salty snack","summary":"A. B.","verdict":"okay","allergens":[],"ingredients":[]}' };
+
+function fake(result: ExplainResult = ok) {
+  const calls: ExplainRequest[] = [];
+  const explain: Explain = async (r) => { calls.push(r); return result; };
+  return { explain, calls };
+}
+
+const post = (body: unknown, path = "/v1/explain") =>
+  new Request(`https://proxy.test${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "1.2.3.4" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+
+const valid = { schemaVersion: 1, labelText: " Ingredients: water, salt ", avoiding: [], strict: false };
+
+test("valid request returns Claude's JSON with 200", async () => {
+  const { explain, calls } = fake();
+  const res = await handle(post(valid), explain);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Content-Type"), "application/json");
+  assert.deepEqual(JSON.parse(await res.text()).headline, "Salty snack");
+  assert.equal(calls[0].labelText, "Ingredients: water, salt"); // trimmed
+});
+
+test("strict flag is passed through for the app's one retry", async () => {
+  const { explain, calls } = fake();
+  await handle(post({ ...valid, strict: true }), explain);
+  assert.equal(calls[0].strict, true);
+});
+
+test("bad input is a 4xx and never reaches Claude", async () => {
+  const cases: [unknown, number][] = [
+    ["{not json", 400],
+    [{ ...valid, schemaVersion: 2 }, 400],
+    [{ ...valid, labelText: "   " }, 400],
+    [{ ...valid, labelText: "x".repeat(MAX_LABEL_CHARS + 1) }, 400],
+    [{ ...valid, avoiding: "peanuts" }, 400],
+    [[1, 2], 400],
+  ];
+  for (const [body, status] of cases) {
+    const { explain, calls } = fake();
+    const res = await handle(post(body), explain);
+    assert.equal(res.status, status, JSON.stringify(body).slice(0, 60));
+    assert.equal(calls.length, 0);
+  }
+});
+
+test("avoiding is trimmed, deduped case-insensitively, capped, non-strings dropped", () => {
+  const many = Array.from({ length: 30 }, (_, i) => `item${i}`);
+  const r = parseBody({ ...valid, avoiding: [" Peanuts ", "peanuts", "", 7, "Low sugar", ...many] }) as ExplainRequest;
+  assert.deepEqual(r.avoiding.slice(0, 2), ["Peanuts", "Low sugar"]);
+  assert.equal(r.avoiding.length, MAX_AVOID);
+});
+
+test("routes: 404 unknown path, 405 wrong method, health check", async () => {
+  const { explain } = fake();
+  assert.equal((await handle(post(valid, "/v2/x"), explain)).status, 404);
+  assert.equal((await handle(new Request("https://proxy.test/v1/explain"), explain)).status, 405);
+  assert.equal((await handle(new Request("https://proxy.test/health"), explain)).status, 200);
+});
+
+test("upstream outcomes map to the statuses the app expects", async () => {
+  const map: [ExplainResult, number][] = [
+    [{ kind: "busy" }, 429],
+    [{ kind: "timeout" }, 504],
+    [{ kind: "declined" }, 502],
+    [{ kind: "error" }, 502],
+  ];
+  for (const [result, status] of map) {
+    assert.equal((await handle(post(valid), fake(result).explain)).status, status, result.kind);
+  }
+});
+
+test("rate limiter blocks with 429 before calling Claude", async () => {
+  const { explain, calls } = fake();
+  const keys: string[] = [];
+  const limiter = { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: false }; } };
+  const res = await handle(post(valid), explain, limiter);
+  assert.equal(res.status, 429);
+  assert.deepEqual(keys, ["1.2.3.4"]);
+  assert.equal(calls.length, 0);
+});
