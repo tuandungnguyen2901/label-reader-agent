@@ -88,8 +88,8 @@ struct MockExplainer: LabelExplainer {
         if let range = body.range(of: "ingredients:", options: .caseInsensitive) {
             body = String(body[range.upperBound...])
         }
-        // Stop at "Contains:" allergen statements. They're not ingredients.
-        for marker in ["contains:", "may contain"] {
+        // Stop at "Contains:" allergen statements and the Nutrition Facts section. They're not ingredients.
+        for marker in ["contains:", "may contain", "nutrition facts"] {
             if let range = body.range(of: marker, options: .caseInsensitive) {
                 body = String(body[..<range.lowerBound])
             }
@@ -254,21 +254,32 @@ enum MockFixtures {
 enum MockNutrition {
     static func extract(from text: String, limits: ReferenceLimits = .bundled) -> NutritionFacts? {
         let amount = #"([0-9][0-9.,]*)\s*(mcg|µg|mg|g)\b"#
+        // Same-line space only, so a number from the next line is never taken.
+        let gap = #"[^\S\n]*"#
         var facts = NutritionFacts()
-        if let raw = firstMatch(#"servings?\s+per\s+(?:pack|package|container)\s*:?\s*(?:about\s*)?([0-9]+(?:[.,][0-9]+)?)"#, in: text)?.first {
+        // "8 servings per container" (US labels) or "servings per pack: 4".
+        let servings = firstMatch(#"(?:about[^\S\n]+)?([0-9]+(?:[.,][0-9]+)?)[^\S\n]+servings?[^\S\n]+per[^\S\n]+(?:pack|package|container)\b"#, in: text)
+            ?? firstMatch(#"servings?[^\S\n]+per[^\S\n]+(?:pack|package|container)"# + gap + ":?" + gap + #"(?:about"# + gap + #")?([0-9]+(?:[.,][0-9]+)?)"#, in: text)
+        if let raw = servings?.first {
             facts.servingsPerPack = NutrientAmountParser.number(raw).flatMap { $0 > 0 ? $0 : nil }
         }
         if let raw = firstMatch(#"serving\s+size\s*:?\s*([^,;\n]+)"#, in: text)?.first {
             let size = raw.trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "."))
             facts.servingSize = size.isEmpty ? nil : size
         }
+        // "Includes 10g Added Sugars" (US labels) is read first. "Total Sugars 12g" never counts as added sugar.
+        if let groups = firstMatch(#"\bincludes?"# + gap + amount + gap + #"(?:of"# + gap + #")?added"# + gap + "sugars?", in: text),
+           groups.count == 2 {
+            facts.setAmount(NutrientAmountParser.amount(groups[0] + " " + groups[1], in: Nutrient.addedSugar.unit), for: .addedSugar)
+        }
         let patterns: [(Nutrient, String)] = [
             (.addedSugar, #"added\s+sugars?\s*:?\s*"# + amount),
             (.sodium, #"sodium\s*:?\s*"# + amount),
-            (.saturatedFat, #"sat(?:urated|\.)?\s*fat\s*:?\s*"# + amount),
+            // \b keeps "Unsaturated Fat" / "Polyunsaturated Fat" out.
+            (.saturatedFat, #"\bsat(?:urated|\.)?\s*fat\s*:?\s*"# + amount),
             (.caffeine, #"caffeine\s*:?\s*"# + amount),
         ]
-        for (nutrient, pattern) in patterns {
+        for (nutrient, pattern) in patterns where facts.amount(for: nutrient) == nil {
             guard let groups = firstMatch(pattern, in: text), groups.count == 2 else { continue }
             facts.setAmount(NutrientAmountParser.amount(groups[0] + " " + groups[1], in: nutrient.unit), for: nutrient)
         }

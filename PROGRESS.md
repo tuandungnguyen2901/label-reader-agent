@@ -152,6 +152,14 @@ Spec: PROMPT.md. One task per run, highest priority first.
 
 - Review 2026-11-04: merged final (tasks 15 18 19). Accessibility test scrolls lazy Settings Form to Delete all and runs faster; accent contrast at least 4.5:1 in light and dark Build, all tests and launch passed on iPhone 16, zero warnings.
 
+- FDA real-image tests 2026-11-04: added the FDA's four sample Nutrition Facts labels as unit-test fixtures
+  (Tests/LabelReaderTests/Fixtures/FDA, SOURCE.md) and FDANutritionLabelTests (real Vision OCR). Fixed: MockNutrition
+  reads US word order ("8 servings per container", "Includes 10g Added Sugars"); OCRTextCleaner returns the Nutrition
+  Facts block (`nutritionText`) and doesn't take brand/caption text next to a panel as ingredients; photo reads send
+  ingredients plus a "Nutrition Facts:" section to the explainer; a panel-only photo gets `OCRError.nutritionOnly`.
+  docs/BACKEND.md prompt/schema read nutrition only from printed numbers. Known OCR misses (plain style reads 8
+  servings as 3; explained style drops Protein/Vitamin D) are non-strict XCTExpectFailure, not faked.
+
 ## Decisions
 - Simulator runtimes installed: only iOS 26.3. iPhone 11 tests run on iOS 26.3 (no iOS 17 runtime installed).
 - New source files just go in the right folder. Synchronized groups pick them up, so there's no need to edit the pbxproj.
@@ -186,8 +194,22 @@ Spec: PROMPT.md. One task per run, highest priority first.
 - Never pass `-textSize.step` (or any @AppStorage key) as a UI test launch argument: the argument domain overrides
   what the app writes, so the setting looks stuck. Reset through the UI instead.
 
+- Photo nutrition: the editor keeps only the ingredient text; `ScanViewModel.photoNutritionText` holds the panel and
+  `analyze()` sends `ingredients + "\n\nNutrition Facts:\n" + panel` (never the panel alone). A panel-only photo shows
+  "This looks like the Nutrition Facts panel. Take a photo of the ingredient list too." and keeps the panel for the next
+  ingredient photo or paste. Otherwise Clear, Reset, a paste, or a new photo without a panel drops it, so another
+  product's numbers never carry over. A note under the editor says when photo nutrition will be sent. Rescan (Shelf) still sends
+  ingredients only.
+- Without an "Ingredients" header, text next to a Nutrition Facts panel is not guessed to be ingredients (US labels
+  print the header). Nutrition block keeps number-only lines ("230") that the ingredient cleanup drops as noise.
+- Mock nutrition: added sugar comes from "Includes Xg Added Sugars" first, then "Added Sugars Xg"; Total Sugars never
+  counts. Servings accept "N servings per container" or "servings per container N" on the same line only. "Sat" needs
+  a word boundary so Unsaturated/Polyunsaturated fat isn't read as saturated.
+
 ## Blocked: needs human
 - Deploy the backend proxy and provide its https URL (set Info.plist `LRProxyURL` or enter it in Settings). Until then
   the app uses MockExplainer.
 - Try the live camera scan (DataScanner → Capture → result) on a real iPhone. The simulator has no camera, so only
   the fallback is tested there.
+- Vision misreads small print: on the FDA plain label it reads "8 servings per container" as "3". The app can't tell,
+  so users should check servings in Purchased. Consider a hint to confirm servings after a photo read.

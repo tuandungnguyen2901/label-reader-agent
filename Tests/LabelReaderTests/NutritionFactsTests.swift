@@ -163,4 +163,33 @@ final class NutritionFactsTests: XCTestCase {
         let result = try await MockExplainer().explain(ExplainRequest(labelText: "Ingredients: water, sodium nitrite"))
         XCTAssertNil(result.nutrition)
     }
+
+    func testMockReadsUSLabelWordOrder() throws {
+        let text = "8 servings per container\nServing size 2/3 cup (55g)\nSaturated Fat 1g\nTrans Fat 0g\n"
+            + "Sodium 160mg\nTotal Sugars 12g\nIncludes 10g Added Sugars\nProtein 3g"
+        let n = try XCTUnwrap(MockNutrition.extract(from: text))
+        XCTAssertEqual(n.servingsPerPack, 8)
+        XCTAssertEqual(n.servingSize, "2/3 cup (55g)")
+        XCTAssertEqual(n.addedSugarG, 10, "Not Total Sugars 12g")
+        XCTAssertEqual(n.saturatedFatG, 1, "Not Trans Fat 0g")
+        XCTAssertEqual(n.sodiumMg, 160)
+        XCTAssertEqual(MockNutrition.extract(from: "about 2.5 servings per container")?.servingsPerPack, 2.5)
+    }
+
+    func testMockNeverGuessesFromNearbyNumbers() {
+        XCTAssertNil(MockNutrition.extract(from: "Total Sugars 12g"), "Total sugars aren't added sugars")
+        XCTAssertNil(MockNutrition.extract(from: "Trans Fat 0g\nPolyunsaturated Fat 2g\nMonounsaturated Fat 3g"))
+        XCTAssertNil(MockNutrition.extract(from: "varied servings per container"), "No number printed")
+        XCTAssertNil(MockNutrition.extract(from: "servings per container\n2/3 cup"),
+                     "A number on the next line isn't the servings count")
+        XCTAssertNil(MockNutrition.extract(from: "Total Sugars 12g\nIncludes Added Sugars"))
+    }
+
+    func testMockSkipsNutritionFactsSectionWhenSplittingIngredients() async throws {
+        let text = "Ingredients: oats, sugar, salt.\n\nNutrition Facts:\n8 servings per container\nSodium 160mg"
+        let result = try await MockExplainer().explain(ExplainRequest(labelText: text))
+        XCTAssertEqual(result.ingredients.map(\.name), ["oats", "sugar", "salt"])
+        XCTAssertEqual(result.nutrition?.servingsPerPack, 8)
+        XCTAssertEqual(result.nutrition?.sodiumMg, 160)
+    }
 }

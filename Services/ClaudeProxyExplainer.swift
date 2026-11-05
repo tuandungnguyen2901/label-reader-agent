@@ -5,6 +5,8 @@ import Foundation
 /// Contract (details in docs/BACKEND.md):
 ///   POST {baseURL}/v1/explain
 ///   body: { "schemaVersion": 1, "labelText": "...", "avoiding": ["..."], "strict": false }
+///   After a photo, labelText may end with a "Nutrition Facts:" section. The proxy's prompt reads nutrition
+///   only from numbers printed there.
 ///   200 → the analysis JSON. Code fences or extra prose are tolerated.
 /// If the 200 body isn't a usable analysis, we retry once with `"strict": true`.
 struct ClaudeProxyExplainer: LabelExplainer {

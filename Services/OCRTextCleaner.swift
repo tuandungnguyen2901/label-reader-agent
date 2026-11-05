@@ -7,8 +7,13 @@ struct CleanedLabel: Equatable, Sendable {
     var ingredientText: String
     /// Every readable line, normalized but not cut (keeps Nutrition Facts for later use).
     var fullText: String
+    /// The lines under a "Nutrition Facts" header, without the header itself, e.g.
+    /// "8 servings per container\nServing size\n2/3 cup (55g)\n...". Empty if there's no Nutrition Facts panel.
+    var nutritionText: String = ""
 
     var isEmpty: Bool { ingredientText.isEmpty }
+    /// True when the photo shows a Nutrition Facts panel but no ingredient list.
+    var isNutritionOnly: Bool { ingredientText.isEmpty && !nutritionText.isEmpty }
 }
 
 /// Turns messy OCR lines from a food label into clean ingredient text.
@@ -24,13 +29,23 @@ enum OCRTextCleaner {
     }
 
     static func clean(lines rawLines: [String]) -> CleanedLabel {
-        let lines = rawLines.map(normalizeCharacters).map(collapseSpaces).filter(isReadable)
+        let normalized = rawLines.map(normalizeCharacters).map(collapseSpaces)
+        let lines = normalized.filter(isReadable)
         let fullText = lines.joined(separator: "\n")
+
+        let ingredientsStart = ingredientsHeaderIndex(in: lines)
+        // Nutrition keeps number-only lines like "230" (calories) that the ingredient cleanup drops as noise.
+        let nutritionText = nutritionBlock(in: normalized.filter { !$0.isEmpty })
+
+        // Without an "Ingredients" header, other text next to a Nutrition Facts panel (brand names, captions)
+        // isn't guessed to be the ingredient list.
+        if ingredientsStart == nil && !nutritionText.isEmpty {
+            return CleanedLabel(ingredientText: "", fullText: fullText, nutritionText: nutritionText)
+        }
 
         // 1. Start at the "Ingredients" header if there is one.
         var body = lines
-        if let start = lines.firstIndex(where: { firstMatch(of: strongHeader, in: $0) != nil })
-            ?? lines.firstIndex(where: { firstMatch(of: weakHeader, in: $0) != nil }) {
+        if let start = ingredientsStart {
             body = Array(lines[start...])
             let first = body[0]
             if let header = headerRange(in: first) {
@@ -66,7 +81,36 @@ enum OCRTextCleaner {
         }
         flush()
 
-        return CleanedLabel(ingredientText: blocks.joined(separator: "\n"), fullText: fullText)
+        return CleanedLabel(ingredientText: blocks.joined(separator: "\n"), fullText: fullText, nutritionText: nutritionText)
+    }
+
+    // MARK: - Nutrition Facts
+
+    /// "Nutrition Facts" / "Nutrition Information" header.
+    private static let nutritionHeader = try! NSRegularExpression(
+        pattern: #"\bnutrition(al)?\s+(facts|information|info)\b\s*:?"#, options: [.caseInsensitive]
+    )
+
+    /// The lines after the Nutrition Facts header, up to the ingredient list (when it comes after the panel)
+    /// or the next section that isn't nutrition (manufacturer, storage, ...). Lines are kept as read.
+    private static func nutritionBlock(in lines: [String]) -> String {
+        let ingredientsStart = ingredientsHeaderIndex(in: lines)
+        guard let start = lines.firstIndex(where: { firstMatch(of: nutritionHeader, in: $0) != nil }),
+              let header = firstMatch(of: nutritionHeader, in: lines[start]) else { return "" }
+        var kept: [String] = []
+        let rest = String(lines[start][header.upperBound...]).trimmed
+        if !rest.isEmpty { kept.append(rest) }
+        for index in lines.indices where index > start {
+            if index == ingredientsStart { break }
+            let line = lines[index]
+            if let stop = firstMatch(of: stopPattern, in: line), firstMatch(of: nutritionHeader, in: line) == nil {
+                let before = String(line[..<stop.lowerBound]).trimmed
+                if !before.isEmpty { kept.append(before) }
+                break
+            }
+            kept.append(line)
+        }
+        return kept.joined(separator: "\n")
     }
 
     // MARK: - Characters
@@ -110,6 +154,11 @@ enum OCRTextCleaner {
     private static let weakHeader = try! NSRegularExpression(
         pattern: #"^ingredients?(\s+list)?\s*(-|\.)?(\s|$)"#, options: [.caseInsensitive]
     )
+
+    private static func ingredientsHeaderIndex(in lines: [String]) -> Int? {
+        lines.firstIndex(where: { firstMatch(of: strongHeader, in: $0) != nil })
+            ?? lines.firstIndex(where: { firstMatch(of: weakHeader, in: $0) != nil })
+    }
 
     private static func headerRange(in line: String) -> Range<String.Index>? {
         firstMatch(of: strongHeader, in: line) ?? firstMatch(of: weakHeader, in: line)

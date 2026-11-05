@@ -14,6 +14,8 @@ enum OCRError: Error, Equatable, LocalizedError {
     case unreadableImage
     /// No usable ingredient text was found.
     case noText
+    /// Only a Nutrition Facts panel was found, no ingredient list. Carries the panel's text so it can be kept.
+    case nutritionOnly(nutritionText: String)
     /// Vision failed.
     case failed
 
@@ -21,17 +23,20 @@ enum OCRError: Error, Equatable, LocalizedError {
         switch self {
         case .unreadableImage: "We couldn't open that photo. Try another one."
         case .noText: "We couldn't find any ingredients. Try a closer, sharper photo, or paste the text."
+        case .nutritionOnly: "This looks like the Nutrition Facts panel. Take a photo of the ingredient list too."
         case .failed: "We couldn't read that photo. Try again or paste the text."
         }
     }
 }
 
 extension TextRecognizer {
-    /// Reads a photo and returns cleaned label text. Throws `.noText` if nothing readable came out.
+    /// Reads a photo and returns cleaned label text. Throws `.nutritionOnly` if only a Nutrition Facts panel
+    /// was read, and `.noText` if nothing usable came out.
     func readLabel(from image: UIImage) async throws -> CleanedLabel {
         guard let cgImage = image.cgImage else { throw OCRError.unreadableImage }
         let lines = try await recognizeLines(in: cgImage, orientation: CGImagePropertyOrientation(image.imageOrientation))
         let cleaned = OCRTextCleaner.clean(lines: lines)
+        if cleaned.isNutritionOnly { throw OCRError.nutritionOnly(nutritionText: cleaned.nutritionText) }
         guard !cleaned.isEmpty else { throw OCRError.noText }
         return cleaned
     }

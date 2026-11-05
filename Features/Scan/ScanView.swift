@@ -151,7 +151,7 @@ struct ScanView: View {
                 .accessibilityIdentifier("scan.labelText")
             HStack {
                 Button {
-                    if let text = UIPasteboard.general.string { model.labelText = text }
+                    if let text = UIPasteboard.general.string { model.paste(text) }
                 } label: {
                     Label("Paste", systemImage: "doc.on.clipboard")
                         .frame(minHeight: 48)
@@ -167,6 +167,12 @@ struct ScanView: View {
                     }
                     .accessibilityIdentifier("scan.clear")
                 }
+            }
+            if model.photoNutritionText != nil {
+                Text("Nutrition Facts from your photo will be sent too.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("scan.nutritionIncluded")
             }
         }
     }

@@ -20,8 +20,10 @@ final class ScanViewModel {
     static let avoidingDefaultsKey = "scan.avoiding"
 
     private(set) var state: State = .idle
-    /// Label text typed, pasted, or filled in by OCR.
-    var labelText: String = ""
+    /// Label text typed, pasted, or filled in by OCR. Clearing it also drops Nutrition Facts read from a photo.
+    var labelText: String = "" {
+        didSet { if labelText.isEmpty && !awaitingIngredients { photoNutritionText = nil } }
+    }
     /// Free text like "vegan, peanuts, low sugar". Saved on every change.
     var avoidingText: String {
         didSet { defaults.set(avoidingText, forKey: Self.avoidingDefaultsKey) }
@@ -31,6 +33,11 @@ final class ScanViewModel {
     private(set) var isReadingPhoto = false
     /// Every readable line from the last photo, Nutrition Facts included. Nil for typed or pasted text.
     private(set) var photoFullText: String?
+    /// The Nutrition Facts panel read from the last photo (or from a photo of just the panel). Sent with the
+    /// ingredient text so printed nutrition numbers reach Purchased. Nil for typed or pasted text.
+    private(set) var photoNutritionText: String?
+    /// True after a photo of only the Nutrition Facts panel, until the ingredient list arrives.
+    private var awaitingIngredients = false
     /// True while the live camera sheet is up.
     var isShowingCamera = false
     /// Shown when the user taps Scan but the camera can't be used (simulator, no permission).
@@ -88,11 +95,20 @@ final class ScanViewModel {
             .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
+    /// The text sent to the explainer: the ingredient text, then the photo's Nutrition Facts (if any) in its own
+    /// "Nutrition Facts:" section.
+    static func explainText(ingredients: String, nutrition: String?) -> String {
+        let ingredients = ingredients.trimmed
+        guard let nutrition = nutrition?.trimmed, !nutrition.isEmpty, !ingredients.isEmpty else { return ingredients }
+        return ingredients + "\n\nNutrition Facts:\n" + nutrition
+    }
+
     /// Starts an analysis and returns the task so callers (and tests) can await it.
     @discardableResult
     func analyze() -> Task<Void, Never> {
         task?.cancel()
-        let request = ExplainRequest(labelText: labelText, avoiding: avoiding).normalized
+        let text = Self.explainText(ingredients: labelText, nutrition: photoNutritionText)
+        let request = ExplainRequest(labelText: text, avoiding: avoiding).normalized
         guard !request.labelText.isEmpty else {
             state = .error(ExplainerError.emptyLabel.errorDescription ?? "")
             let done = Task<Void, Never> {}
@@ -170,10 +186,20 @@ final class ScanViewModel {
             self.isReadingPhoto = false
             switch outcome {
             case .success(let cleaned):
+                // A panel from a nutrition-only photo just before is kept if this photo has none.
+                let kept = self.awaitingIngredients ? self.photoNutritionText : nil
+                let nutrition = cleaned.nutritionText.isEmpty ? kept : cleaned.nutritionText
+                self.awaitingIngredients = false
                 self.labelText = cleaned.ingredientText
                 self.photoFullText = cleaned.fullText
+                self.photoNutritionText = nutrition
                 self.task = nil // so analyze() doesn't cancel this task
                 await self.analyze().value
+            case .failure(.nutritionOnly(let nutritionText)):
+                // Keep the panel so it's sent with the ingredient list once that's photographed or pasted.
+                self.photoNutritionText = nutritionText
+                self.awaitingIngredients = true
+                self.state = .error(OCRError.nutritionOnly(nutritionText: nutritionText).errorDescription ?? Self.genericError)
             case .failure(let error):
                 self.state = .error(error.errorDescription ?? Self.genericError)
             }
@@ -207,11 +233,20 @@ final class ScanViewModel {
         state = .idle
     }
 
+    /// Replaces the label text with pasted text. Nutrition Facts from an earlier photo are dropped, unless that
+    /// photo showed only the panel and is waiting for its ingredient list.
+    func paste(_ text: String) {
+        if !awaitingIngredients { photoNutritionText = nil }
+        labelText = text
+    }
+
     /// Clears the label text and goes back to the form. The avoid list stays.
     func reset() {
         dismissResult()
+        awaitingIngredients = false
         labelText = ""
         photoFullText = nil
+        photoNutritionText = nil
     }
 
     static let genericError = "Something went wrong. Try again."

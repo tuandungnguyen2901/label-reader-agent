@@ -48,6 +48,45 @@ final class OCRTextCleanerTests: XCTestCase {
         XCTAssertEqual(cleaned.fullText, "Ingredients: oats\nNutrition Facts\nSodium 140mg")
     }
 
+    func testNutritionBlockAfterIngredients() {
+        let cleaned = OCRTextCleaner.clean(lines: [
+            "Ingredients: oats, sugar.", "Nutrition Facts", "8 servings per container", "Calories", "230",
+            "Sodium 160mg", "Distributed by Acme Foods",
+        ])
+        XCTAssertEqual(cleaned.ingredientText, "Ingredients: oats, sugar.")
+        XCTAssertEqual(cleaned.nutritionText, "8 servings per container\nCalories\n230\nSodium 160mg")
+        XCTAssertFalse(cleaned.isNutritionOnly)
+    }
+
+    func testNutritionBlockBeforeIngredientsStopsAtTheList() {
+        let cleaned = OCRTextCleaner.clean(lines: [
+            "Nutrition Facts 4 servings per container", "Sodium 5mg", "INGREDIENTS: water, salt.",
+        ])
+        XCTAssertEqual(cleaned.ingredientText, "Ingredients: water, salt.")
+        XCTAssertEqual(cleaned.nutritionText, "4 servings per container\nSodium 5mg")
+    }
+
+    func testPanelWithoutIngredientsIsNutritionOnly() {
+        let cleaned = OCRTextCleaner.clean(lines: ["ACME FOODS", "Nutrition Facts", "Sodium 160mg"])
+        XCTAssertEqual(cleaned.ingredientText, "", "Brand text next to a panel isn't guessed to be ingredients")
+        XCTAssertTrue(cleaned.isNutritionOnly)
+        XCTAssertEqual(cleaned.nutritionText, "Sodium 160mg")
+    }
+
+    func testNoNutritionPanelMeansNoNutritionText() {
+        XCTAssertEqual(OCRTextCleaner.clean(lines: ["Ingredients: oats"]).nutritionText, "")
+    }
+
+    func testReadLabelThrowsNutritionOnlyForAPanel() async {
+        let recognizer = StubTextRecognizer(lines: ["Nutrition Facts", "Sodium 160mg"])
+        do {
+            _ = try await recognizer.readLabel(from: Self.image(lines: ["x"]))
+            XCTFail("expected nutritionOnly")
+        } catch {
+            XCTAssertEqual(error as? OCRError, .nutritionOnly(nutritionText: "Sodium 160mg"))
+        }
+    }
+
     // MARK: - Allergen statements
 
     func testAllergenStatementsGetTheirOwnLines() {
@@ -157,7 +196,7 @@ final class OCRTextCleanerTests: XCTestCase {
     }
 
     func testOCRErrorsHaveFriendlyMessages() {
-        for error in [OCRError.unreadableImage, .noText, .failed] {
+        for error in [OCRError.unreadableImage, .noText, .nutritionOnly(nutritionText: ""), .failed] {
             XCTAssertFalse(error.localizedDescription.isEmpty)
         }
     }
