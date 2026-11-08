@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main, backend-proxy]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (typecheck + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24          # node --test runs the .ts files directly (type stripping)
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  ios:
+    name: iOS ${{ matrix.suite }} tests
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: unit
+            target: LabelReaderTests
+          - suite: UI
+            target: LabelReaderUITests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          # Prefer iPhone 17; fall back to any available iPhone on the newest runtime.
+          ID=$(xcrun simctl list devices available | grep -E '^\s+iPhone 17 \(' | head -1 | grep -oE '[0-9A-F-]{36}')
+          [ -n "$ID" ] || ID=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          echo "Simulator: $ID"
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID" -b
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Run ${{ matrix.suite }} tests
+        run: |
+          mkdir -p build
+          xcodebuild test \
+            -project LabelReader.xcodeproj \
+            -scheme LabelReader \
+            -destination "id=${{ steps.sim.outputs.id }}" \
+            -only-testing:${{ matrix.target }} \
+            -derivedDataPath build/dd \
+            -resultBundlePath build/${{ matrix.suite }}.xcresult \
+            -retry-tests-on-failure -test-iterations 2 \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee build/xcodebuild.log | grep -E "Test Case .*(passed|failed)|error:|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/xcodebuild.log
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.suite }}-xcresult
+          path: |
+            build/${{ matrix.suite }}.xcresult
+            build/xcodebuild.log
+          retention-days: 7
