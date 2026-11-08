@@ -2,7 +2,8 @@
 # re-runs the tests, and opens a pull request. It never pushes to main or to the failing branch.
 #
 # Setup (once):
-#   1. Add the repo secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions).
+#   1. In Claude Code run /install-github-app (installs the Claude GitHub App and saves CLAUDE_CODE_OAUTH_TOKEN
+#      from your Claude login), or add the repo secret ANTHROPIC_API_KEY yourself. Either one works.
 #   2. Settings > Actions > General > Workflow permissions: allow GitHub Actions to create pull requests.
 name: CI auto-fix
 
@@ -78,6 +79,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           claude_args: >-
             --max-turns 60
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(xcodebuild:*),Bash(xcrun xcresulttool:*),Bash(npm:*),Bash(npx tsc:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(tail:*),Bash(head:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*)"
