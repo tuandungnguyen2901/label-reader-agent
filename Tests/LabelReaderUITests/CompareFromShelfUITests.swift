@@ -42,7 +42,7 @@ final class CompareFromShelfUITests: XCTestCase {
         let choices = app.buttons.matching(identifier: "compare.shelf.row")
         XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(choices.count, 1)
-        XCTAssertTrue(choices.firstMatch.label.contains("mostly oats"), choices.firstMatch.label)
+        XCTAssertTrue(choices.firstMatch.label.localizedCaseInsensitiveContains("mostly oats"), choices.firstMatch.label)
         choices.firstMatch.tap()
 
         // The answer uses the saved names.

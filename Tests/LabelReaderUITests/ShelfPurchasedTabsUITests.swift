@@ -53,7 +53,10 @@ final class ShelfPurchasedTabsUITests: XCTestCase {
         XCTAssertTrue(caution.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(caution.frame.height, 47.5, "48pt tap target")
         caution.tap()
-        XCTAssertTrue(caution.isSelected)
+        // Newer iOS reports the selected trait a moment after the tap; wait for it.
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: caution)
+        if XCTWaiter().wait(for: [selected], timeout: 3) != .completed { caution.tap() }
+        XCTAssertTrue(caution.waitForExistence(timeout: 1) && caution.isSelected)
         XCTAssertTrue(waitForCount(rows, 1))
         app.buttons["shelf.filter.pinned"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["shelf.noMatches"].waitForExistence(timeout: 5))

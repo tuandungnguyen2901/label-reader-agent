@@ -1,0 +1,123 @@
+# When the CI workflow fails, Claude Code reads the failed logs, fixes the code on a new branch,
+# re-runs the tests, and opens a pull request. It never pushes to main or to the failing branch.
+#
+# Setup (once):
+#   1. Add the repo secret ANTHROPIC_API_KEY (Settings > Secrets and variables > Actions).
+#   2. Settings > Actions > General > Workflow permissions: allow GitHub Actions to create pull requests.
+name: CI auto-fix
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write        # read failed logs, and start CI on the fix branch
+  id-token: write
+
+concurrency:
+  group: ci-autofix-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  autofix:
+    # Only failed runs from this repo (no forks), and never on our own fix branches (no loops).
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      !startsWith(github.event.workflow_run.head_branch, 'claude-auto-fix-ci-')
+    runs-on: macos-26   # the fix may need xcodebuild and a simulator to check itself
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      FAILED_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      FAILED_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Create fix branch
+        id: branch
+        run: |
+          SAFE=$(echo "$FAILED_BRANCH" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-40)
+          NAME="claude-auto-fix-ci-$SAFE-$RUN_ID"
+          git checkout -b "$NAME"
+          git config user.name "claude-ci-fixer[bot]"
+          git config user.email "claude-ci-fixer@users.noreply.github.com"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Collect failed logs
+        run: |
+          mkdir -p .ci-autofix
+          gh run view "$RUN_ID" --json jobs \
+            --jq '.jobs[] | select(.conclusion=="failure") | .name' > .ci-autofix/failed-jobs.txt
+          # Keep the tail: that's where xcodebuild and node put the failures.
+          gh run view "$RUN_ID" --log-failed | tail -c 80000 > .ci-autofix/failed.log
+          echo "Failed jobs:"; cat .ci-autofix/failed-jobs.txt
+
+      - name: Toolchains
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          ID=$(xcrun simctl list devices available | grep -E '^\s+iPhone 17 \(' | head -1 | grep -oE '[0-9A-F-]{36}')
+          [ -n "$ID" ] || ID=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$ID" || true
+          echo "SIM_ID=$ID" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: backend
+
+      - name: Fix with Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --max-turns 60
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(xcodebuild:*),Bash(xcrun xcresulttool:*),Bash(npm:*),Bash(npx tsc:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(tail:*),Bash(head:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*)"
+          prompt: |
+            The CI workflow failed on branch "${{ env.FAILED_BRANCH }}" (commit ${{ env.FAILED_SHA }}, run ${{ env.RUN_ID }}).
+            You are on a new branch made from that commit. Failed job names are in .ci-autofix/failed-jobs.txt
+            and the end of the failed logs is in .ci-autofix/failed.log.
+
+            Project: Label Reader, a SwiftUI iOS 17+ app (LabelReader.xcodeproj, scheme LabelReader) and a
+            Cloudflare Worker backend in backend/ (TypeScript, `npm run typecheck`, `npm test`).
+
+            Do this:
+            1. Read the logs and find the root cause of each failure.
+            2. Make the smallest fix. Fix the code when it is a real bug; fix the test only when the test is
+               out of date with intended behaviour. Keep accessibility identifiers and VoiceOver labels.
+            3. Re-run what failed:
+               - backend: `cd backend && npm run typecheck && npm test`
+               - iOS: `xcodebuild test -project LabelReader.xcodeproj -scheme LabelReader
+                 -destination "id=$SIM_ID" -only-testing:<LabelReaderTests or LabelReaderUITests/<Class>>
+                 -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO`
+            4. When it passes, `git add` the changed files (never .ci-autofix/ or build/) and make one commit:
+               "Fix CI: <what was wrong>".
+            5. If the failure is flaky (passes on re-run with no change) or is an infrastructure problem
+               (runner, Xcode, simulator, network), make no commit and explain why in your final message.
+
+            Rules: never push, never change .github/workflows/, never read or create .dev.vars or any key,
+            never call Gemini or other LLM APIs, never run wrangler, don't disable or delete tests to pass.
+
+      - name: Push and open PR
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          if [ "$(git rev-list --count "$FAILED_SHA"..HEAD)" = 0 ]; then
+            echo "No fix committed (flaky or infrastructure failure); nothing to open."
+            exit 0
+          fi
+          git push origin "$BRANCH"
+          gh pr create --base "$FAILED_BRANCH" --head "$BRANCH" \
+            --title "Fix CI failure on $FAILED_BRANCH" \
+            --body "$(printf 'Automatic fix for failed CI run %s on `%s`.\n\nFailed jobs:\n%s\n\nCI is running on this branch; review before merging.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)' \
+              "${{ github.server_url }}/${{ github.repository }}/actions/runs/$RUN_ID" "$FAILED_BRANCH" "$(sed 's/^/- /' .ci-autofix/failed-jobs.txt)")"
+          # PRs opened with GITHUB_TOKEN don't start other workflows; a manual dispatch does.
+          gh workflow run ci.yml --ref "$BRANCH"
