@@ -13,7 +13,7 @@ final class ReadAloudUITests: XCTestCase {
         app.launchArguments = ["-UseMockExplainer", "-UITestSilentSpeech"]
         app.launch()
 
-        let editor = app.textViews["scan.labelText"]
+        let editor = app.scanTextEditor()
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("Ingredients: water, sugar, salt")

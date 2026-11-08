@@ -63,6 +63,18 @@ struct NutrientTotal: Equatable, Sendable, Identifiable {
     var hasData: Bool { servingsCounted > 0 }
 }
 
+/// Calories eaten in a period. Only servings whose label printed calories are added up.
+struct CalorieTotal: Equatable, Sendable {
+    var amount: Double
+    var servingsCounted: Double
+    var servingsUnknown: Double
+    /// 2,000 a day times the days in the period.
+    var reference: Double
+
+    var fraction: Double { reference > 0 ? amount / reference : 0 }
+    var hasData: Bool { servingsCounted > 0 }
+}
+
 /// How often an additive showed up, plus a comparison with its ADI only when the label stated the amount.
 struct AdditiveCount: Equatable, Sendable, Identifiable {
     var limit: ReferenceLimits.AdditiveLimit
@@ -118,6 +130,25 @@ enum PurchaseTotals {
                 referenceInfo: daily == nil ? nil : info
             )
         }
+    }
+
+    static func calorieTotal(
+        _ entries: [ServingEntry],
+        period: TotalsPeriod,
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> CalorieTotal {
+        var total = CalorieTotal(amount: 0, servingsCounted: 0, servingsUnknown: 0,
+                                 reference: CalorieGuide.dailyReference * Double(period.days))
+        for entry in Self.entries(in: period, entries, now: now, calendar: calendar) {
+            if let perServing = entry.nutrition?.calories {
+                total.amount += perServing * entry.servings
+                total.servingsCounted += entry.servings
+            } else {
+                total.servingsUnknown += entry.servings
+            }
+        }
+        return total
     }
 
     /// Additives seen this week, in reference-table order. Additives not eaten this week are left out.

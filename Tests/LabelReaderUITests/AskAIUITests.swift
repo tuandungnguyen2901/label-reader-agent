@@ -13,7 +13,7 @@ final class AskAIUITests: XCTestCase {
         app.launchArguments = ["-UseMockExplainer", "-AskAIFakeOpener"]
         app.launch()
 
-        let editor = app.textViews["scan.labelText"]
+        let editor = app.scanTextEditor()
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("Ingredients: water, sugar, sodium nitrite")
@@ -56,7 +56,14 @@ final class AskAIUITests: XCTestCase {
         app.buttons["askai.done"].tap()
         XCTAssertTrue(waitForDisappearance(of: preview))
 
-        // One ingredient card.
+        // One ingredient card: rows start folded. "Watch for" in the verdict block opens it and scrolls to it
+        // (tapping the header directly can land on the pinned action bar when the card sits behind it).
+        let watchItem = app.buttons["result.watchItem.2"]
+        XCTAssertTrue(watchItem.waitForExistence(timeout: 5))
+        watchItem.tap()
+        let cardHeader = app.buttons["result.card.2.header"]
+        XCTAssertTrue(cardHeader.waitForExistence(timeout: 5))
+        XCTAssertEqual(cardHeader.value as? String, "Open")
         let cardAsk = app.buttons["result.card.2.askMore"]
         for _ in 0..<4 where !cardAsk.isHittable { app.swipeUp() }
         XCTAssertTrue(cardAsk.waitForExistence(timeout: 5))

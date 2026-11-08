@@ -21,9 +21,9 @@ final class ShelfUITests: XCTestCase {
 
         // Paste and explain.
         app.tabBars.buttons["Scan"].tap()
+        let editor = app.scanTextEditor()
         let paste = app.buttons["scan.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10))
-        let editor = app.textViews["scan.labelText"]
         let pasted = NSPredicate(format: "value CONTAINS[c] 'sodium nitrite'")
         var gotText = false
         for _ in 0..<2 where !gotText {

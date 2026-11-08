@@ -6,6 +6,8 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
     var servingsPerPack: Double?
     /// As printed, e.g. "1 can (355 mL)".
     var servingSize: String?
+    /// Calories (kcal) per serving, as printed.
+    var calories: Double?
     var addedSugarG: Double?
     var sodiumMg: Double?
     var saturatedFatG: Double?
@@ -16,6 +18,7 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
     init(
         servingsPerPack: Double? = nil,
         servingSize: String? = nil,
+        calories: Double? = nil,
         addedSugarG: Double? = nil,
         sodiumMg: Double? = nil,
         saturatedFatG: Double? = nil,
@@ -24,6 +27,7 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
     ) {
         self.servingsPerPack = servingsPerPack
         self.servingSize = servingSize
+        self.calories = calories
         self.addedSugarG = addedSugarG
         self.sodiumMg = sodiumMg
         self.saturatedFatG = saturatedFatG
@@ -32,7 +36,7 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case servingsPerPack, servingSize, addedSugarG, sodiumMg, saturatedFatG, caffeineMg, statedAdditives
+        case servingsPerPack, servingSize, calories, addedSugarG, sodiumMg, saturatedFatG, caffeineMg, statedAdditives
     }
 
     /// Defensive: numbers may be JSON numbers or strings with a unit ("140 mg", "0.14 g"). Anything unreadable,
@@ -42,6 +46,7 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
         servingsPerPack = Self.number(c, .servingsPerPack, unit: nil).flatMap { $0 > 0 ? $0 : nil }
         let size = (try? c.decodeIfPresent(String.self, forKey: .servingSize))?.trimmed
         servingSize = (size?.isEmpty ?? true) ? nil : size
+        calories = Self.calorieCount(c)
         addedSugarG = Self.number(c, .addedSugarG, unit: .g)
         sodiumMg = Self.number(c, .sodiumMg, unit: .mg)
         saturatedFatG = Self.number(c, .saturatedFatG, unit: .g)
@@ -54,6 +59,7 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(servingsPerPack, forKey: .servingsPerPack)
         try c.encodeIfPresent(servingSize, forKey: .servingSize)
+        try c.encodeIfPresent(calories, forKey: .calories)
         try c.encodeIfPresent(addedSugarG, forKey: .addedSugarG)
         try c.encodeIfPresent(sodiumMg, forKey: .sodiumMg)
         try c.encodeIfPresent(saturatedFatG, forKey: .saturatedFatG)
@@ -69,9 +75,18 @@ struct NutritionFacts: Codable, Equatable, Hashable, Sendable {
         return NutrientAmountParser.amount(raw, in: unit)
     }
 
+    /// Calories as a number, or a string like "190", "190 kcal", "190 Cal". Unreadable or "<5" is unknown.
+    private static func calorieCount(_ c: KeyedDecodingContainer<CodingKeys>) -> Double? {
+        if let value = try? c.decode(Double.self, forKey: .calories) {
+            return value.isFinite && value >= 0 ? value : nil
+        }
+        guard let raw = try? c.decode(String.self, forKey: .calories) else { return nil }
+        return NutrientAmountParser.calories(raw)
+    }
+
     /// True when the label gave no numbers and no serving size at all.
     var isEmpty: Bool {
-        servingsPerPack == nil && servingSize == nil && statedAdditives.isEmpty
+        servingsPerPack == nil && servingSize == nil && calories == nil && statedAdditives.isEmpty
             && Nutrient.allCases.allSatisfy { amount(for: $0) == nil }
     }
 
@@ -246,6 +261,17 @@ enum NutrientAmountParser {
         }
         guard let value = Double(cleaned), value.isFinite, value >= 0 else { return nil }
         return value
+    }
+
+    /// Parses a printed calorie count: "190", "190 kcal", "190 Cal", "190 calories". "<5" and the like are unknown.
+    static func calories(_ raw: String) -> Double? {
+        var text = raw.trimmed.lowercased()
+        guard !text.isEmpty, !text.contains("<"), !text.contains(">") else { return nil }
+        for suffix in ["kcal", "calories", "calorie", "cal"] where text.hasSuffix(suffix) {
+            text = String(text.dropLast(suffix.count)).trimmed
+            break
+        }
+        return number(text)
     }
 
     /// Parses "140 mg" into the target unit. With no unit printed, the number is taken as already in `target`.

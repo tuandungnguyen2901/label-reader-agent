@@ -5,17 +5,20 @@ struct ExplainRequest: Equatable, Sendable {
     var labelText: String
     /// "I'm avoiding..." entries, e.g. ["vegan", "peanuts", "low sugar"].
     var avoiding: [String]
+    /// How plain the wording is. Defaults to the Settings choice.
+    var level: SimpleLevel
 
-    init(labelText: String, avoiding: [String] = []) {
+    init(labelText: String, avoiding: [String] = [], level: SimpleLevel = .current()) {
         self.labelText = labelText
         self.avoiding = avoiding
+        self.level = level
     }
 
     /// Trimmed label text, and the avoid list without blanks or duplicates.
     var normalized: ExplainRequest {
         var seen = Set<String>()
         let cleanAvoid = avoiding.map(\.trimmed).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
-        return ExplainRequest(labelText: labelText.trimmed, avoiding: cleanAvoid)
+        return ExplainRequest(labelText: labelText.trimmed, avoiding: cleanAvoid, level: level)
     }
 }
 

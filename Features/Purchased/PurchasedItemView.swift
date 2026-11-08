@@ -9,6 +9,8 @@ struct PurchasedItemView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var showingAte = false
+    /// Bumped on every logged serving, for a light haptic.
+    @State private var loggedCount = 0
 
     private let limits = ReferenceLimits.bundled
 
@@ -26,6 +28,7 @@ struct PurchasedItemView: View {
         .sheet(isPresented: $showingAte) {
             AteSomeSheet(item: item) { servings in logServings(servings) }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: loggedCount)
     }
 
     private var isAlive: Bool { !item.isDeleted && item.modelContext != nil }
@@ -122,6 +125,7 @@ struct PurchasedItemView: View {
 
     private func logServings(_ servings: Double) {
         guard let log = try? tracker.logServings(item, servings: servings) else { return }
+        loggedCount += 1
         let tracker = tracker
         undo.offer("Logged \(AmountFormat.servings(servings)).") { try? tracker.deleteLog(log) }
     }
@@ -206,6 +210,7 @@ private struct NutritionEditor: View {
     struct Draft: Equatable {
         var servingsPerPack = ""
         var servingSize = ""
+        var calories = ""
         var amounts: [Nutrient: String] = [:]
         var additives: [String: String] = [:]
     }
@@ -220,6 +225,7 @@ private struct NutritionEditor: View {
                 .foregroundStyle(.secondary)
             field("Servings per pack", text: $draft.servingsPerPack, id: "servingsPerPack", decimal: true)
             field("Serving size", text: $draft.servingSize, id: "servingSize", decimal: false)
+            field("Calories", text: $draft.calories, id: "calories", decimal: true)
             ForEach(Nutrient.allCases) { nutrient in
                 field("\(nutrient.title) (\(nutrient.unit.symbol))", text: amountBinding(nutrient),
                       id: nutrient.rawValue, decimal: true)
@@ -264,6 +270,7 @@ private struct NutritionEditor: View {
         var new = Draft()
         new.servingsPerPack = facts.servingsPerPack.map(AmountFormat.editable) ?? ""
         new.servingSize = facts.servingSize ?? ""
+        new.calories = facts.calories.map(AmountFormat.editable) ?? ""
         for nutrient in Nutrient.allCases {
             if let value = facts.amount(for: nutrient) { new.amounts[nutrient] = AmountFormat.editable(value) }
         }
@@ -277,6 +284,7 @@ private struct NutritionEditor: View {
         facts.servingsPerPack = NutrientAmountParser.number(draft.servingsPerPack).flatMap { $0 > 0 ? $0 : nil }
         let size = draft.servingSize.trimmed
         facts.servingSize = size.isEmpty ? nil : size
+        facts.calories = NutrientAmountParser.number(draft.calories)
         for nutrient in Nutrient.allCases {
             facts.setAmount(NutrientAmountParser.number(draft.amounts[nutrient] ?? ""), for: nutrient)
         }

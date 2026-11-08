@@ -57,7 +57,7 @@ final class CompareFromShelfUITests: XCTestCase {
 
     /// Types a label on the Scan tab and waits for its result (which is saved to the Shelf).
     private func explain(_ label: String, in app: XCUIApplication, clearFirst: Bool = false) {
-        let editor = app.textViews["scan.labelText"]
+        let editor = app.scanTextEditor()
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         if clearFirst {

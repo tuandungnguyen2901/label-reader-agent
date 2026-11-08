@@ -11,11 +11,13 @@ final class ScanFlowUITests: XCTestCase {
         app.launchArguments = ["-UseMockExplainer"]
         app.launch()
 
+        // Camera first: the text box is folded away behind "Paste text".
+        XCTAssertTrue(app.buttons["scan.camera"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.textViews["scan.labelText"].exists, "Text box starts folded")
+        let editor = app.scanTextEditor()
         let analyze = app.buttons["scan.analyze"]
-        XCTAssertTrue(analyze.waitForExistence(timeout: 10))
+        XCTAssertTrue(analyze.waitForExistence(timeout: 5))
         XCTAssertFalse(analyze.isEnabled, "Nothing to explain yet")
-
-        let editor = app.textViews["scan.labelText"]
         editor.tap()
         editor.typeText("Ingredients: water, sugar, salt")
 
@@ -32,7 +34,7 @@ final class ScanFlowUITests: XCTestCase {
         XCTAssertTrue(analyze.isEnabled)
     }
 
-    /// Paste a label with the Paste button, get a result, and switch the filter between All and Worth knowing.
+    /// Paste a label with the Paste button, get a result, and switch between By importance and Label order.
     @MainActor
     func testPasteTextGetResultAndToggleFilter() throws {
         // water → ok, sugar → note, sodium nitrite → watch (MockExplainer fixtures).
@@ -42,9 +44,9 @@ final class ScanFlowUITests: XCTestCase {
         app.launchArguments = ["-UseMockExplainer"]
         app.launch()
 
+        let editor = app.scanTextEditor()
         let paste = app.buttons["scan.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 10))
-        let editor = app.textViews["scan.labelText"]
         let pasted = NSPredicate(format: "value CONTAINS[c] 'sodium nitrite'")
         // The clipboard and the "Allow Paste" prompt can be slow right after a clean install, so try twice.
         var gotText = false
@@ -60,27 +62,42 @@ final class ScanFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["result.verdict"].exists)
 
-        let all = app.buttons["result.filter.all"]
-        let worthKnowing = app.buttons["result.filter.worthKnowing"]
-        XCTAssertTrue(all.waitForExistence(timeout: 5))
-        XCTAssertEqual(all.label, "All (3)")
-        XCTAssertEqual(worthKnowing.label, "Worth knowing (2)")
-        XCTAssertTrue(all.isSelected)
+        // Verdict first: the watch item is listed in the verdict block.
+        XCTAssertTrue(app.buttons["result.watchItem.2"].exists, "Sodium nitrite is in Watch for")
+
+        // By importance is the default: Watch, then Note, then a folded "Everything else".
+        let importance = app.buttons["result.order.importance"]
+        let labelOrder = app.buttons["result.order.label"]
+        XCTAssertTrue(importance.waitForExistence(timeout: 5))
+        XCTAssertTrue(importance.isSelected)
 
         let water = app.descendants(matching: .any)["result.card.0"]
         let sugar = app.descendants(matching: .any)["result.card.1"]
         let nitrite = app.descendants(matching: .any)["result.card.2"]
-        XCTAssertTrue(water.waitForExistence(timeout: 5), "All shows the plain ingredient")
+        XCTAssertTrue(nitrite.waitForExistence(timeout: 5))
+        XCTAssertTrue(sugar.exists)
+        XCTAssertFalse(water.exists, "Everything else starts folded")
+        let rest = app.buttons["result.group.rest"]
+        for _ in 0..<4 where !rest.isHittable { app.swipeUp() }
+        XCTAssertTrue(rest.label.hasPrefix("Everything else, 1"), rest.label)
+        rest.tap()
+        XCTAssertTrue(water.waitForExistence(timeout: 5), "Opening Everything else shows the plain ingredient")
+        rest.tap()
+        XCTAssertTrue(waitForDisappearance(of: water))
 
-        worthKnowing.tap()
-        XCTAssertTrue(worthKnowing.isSelected)
-        XCTAssertTrue(waitForDisappearance(of: water), "Worth knowing hides ok ingredients")
+        // Label order shows everything, flat.
+        for _ in 0..<4 where !labelOrder.isHittable { app.swipeDown() }
+        labelOrder.tap()
+        XCTAssertTrue(labelOrder.isSelected)
+        XCTAssertTrue(water.waitForExistence(timeout: 5), "Label order shows every card")
         XCTAssertTrue(sugar.exists)
         XCTAssertTrue(nitrite.exists)
+        XCTAssertLessThan(water.frame.minY, sugar.frame.minY)
+        XCTAssertLessThan(sugar.frame.minY, nitrite.frame.minY)
 
-        all.tap()
-        XCTAssertTrue(all.isSelected)
-        XCTAssertTrue(water.waitForExistence(timeout: 5), "All brings it back")
+        importance.tap()
+        XCTAssertTrue(importance.isSelected)
+        XCTAssertTrue(waitForDisappearance(of: water), "Back to importance folds the rest again")
     }
 
     /// iOS asks before an app reads the clipboard; tap "Allow Paste" when that alert shows.
@@ -108,8 +125,12 @@ final class ScanFlowUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 20))
 
-        // Back shows the text read from the photo, so the user can fix it.
+        // Back shows the photo and a "Fix text" action that opens the text read from it.
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["scan.pages"].waitForExistence(timeout: 5))
+        let fix = app.buttons["scan.fixText"]
+        XCTAssertTrue(fix.waitForExistence(timeout: 5))
+        fix.tap()
         let editor = app.textViews["scan.labelText"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         let text = (editor.value as? String ?? "").lowercased()
@@ -131,6 +152,38 @@ final class ScanFlowUITests: XCTestCase {
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["camera.capture"].exists, "No camera sheet without a camera")
         XCTAssertTrue(app.buttons["scan.photo"].isHittable)
-        XCTAssertTrue(app.textViews["scan.labelText"].exists)
+        XCTAssertTrue(app.buttons["scan.showText"].isHittable)
+    }
+
+    /// Two overlapping photos of one label (sample photos, real Vision OCR): read in order, the repeated line
+    /// is dropped, explained once, and the thumbnails stay on Scan, removable.
+    @MainActor
+    func testMultiplePhotosAreMergedAndExplainedOnce() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-UseMockExplainer", "-UITestSamplePhotos"]
+        app.launch()
+
+        let photo = app.buttons["scan.photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10))
+        photo.tap()
+        XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 30))
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["scan.pages"].waitForExistence(timeout: 5))
+        let removeSecond = app.buttons["scan.page.remove.2"]
+        XCTAssertTrue(removeSecond.exists, "Each photo can be removed")
+
+        app.buttons["scan.fixText"].tap()
+        let editor = app.textViews["scan.labelText"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        let text = (editor.value as? String ?? "").lowercased()
+        XCTAssertTrue(text.contains("oats"), text)
+        XCTAssertTrue(text.contains("peanuts"), text)
+        XCTAssertEqual(text.components(separatedBy: "salt").count - 1, 1, "Overlapping line kept once: \(text)")
+
+        removeSecond.tap()
+        XCTAssertFalse(app.buttons["scan.page.remove.2"].exists)
+        let after = (editor.value as? String ?? "").lowercased()
+        XCTAssertFalse(after.contains("peanuts"), "Removing a photo removes its text: \(after)")
     }
 }

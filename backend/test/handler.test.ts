@@ -52,6 +52,14 @@ test("bad input is a 4xx and never reaches Claude", async () => {
   }
 });
 
+test("level passes through; missing or unknown falls back to simple", async () => {
+  for (const [sent, got] of [["simplest", "simplest"], ["detailed", "detailed"], [undefined, "simple"], ["expert", "simple"]]) {
+    const { explain, calls } = fake();
+    await handle(post({ ...valid, level: sent }), explain);
+    assert.equal(calls[0].level, got, String(sent));
+  }
+});
+
 test("avoiding is trimmed, deduped case-insensitively, capped, non-strings dropped", () => {
   const many = Array.from({ length: 30 }, (_, i) => `item${i}`);
   const r = parseBody({ ...valid, avoiding: [" Peanuts ", "peanuts", "", 7, "Low sugar", ...many] }) as ExplainRequest;

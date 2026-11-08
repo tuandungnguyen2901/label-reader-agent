@@ -6,7 +6,12 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cache:purge": "node scripts/cache-purge.ts",
+    "cache:migrate": "wrangler d1 migrations apply label-reader-cache --remote",
+    "fda:crawl": "node scripts/fda-crawl.ts",
+    "fda:seed": "node scripts/fda-seed.ts",
+    "fda:migrate:local": "wrangler d1 migrations apply label-reader-cache --local"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "latest"

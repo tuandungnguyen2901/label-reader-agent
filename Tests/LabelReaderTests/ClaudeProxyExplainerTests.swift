@@ -135,14 +135,14 @@ final class ClaudeProxyExplainerTests: XCTestCase {
 
         let body = try decodedBody(0)
         XCTAssertEqual(body, ClaudeProxyExplainer.Body(
-            schemaVersion: 1, labelText: "Ingredients: oats", avoiding: ["peanuts", "vegan"], strict: false
+            schemaVersion: 1, labelText: "Ingredients: oats", avoiding: ["peanuts", "vegan"], level: "simple", strict: false
         ))
     }
 
     func testBodyContainsOnlyTextFields() throws {
         let urlRequest = try explainer.makeURLRequest(ExplainRequest(labelText: "oats"), strict: false)
         let object = try JSONSerialization.jsonObject(with: try XCTUnwrap(urlRequest.httpBody)) as? [String: Any]
-        XCTAssertEqual(Set(try XCTUnwrap(object).keys), ["schemaVersion", "labelText", "avoiding", "strict"])
+        XCTAssertEqual(Set(try XCTUnwrap(object).keys), ["schemaVersion", "labelText", "avoiding", "level", "strict"])
     }
 
     func testToleratesFencedJSON() async throws {

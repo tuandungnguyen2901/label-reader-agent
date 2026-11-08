@@ -7,14 +7,14 @@
 	objects = {
 
 /* Begin PBXContainerItemProxy section */
-		98FAB863C3997DCD46DF2DC5 /* PBXContainerItemProxy */ = {
+		5823B5A8410D4E57213E717D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 50FA07FDBCFEF033734E9D94 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 66706CD8C665543E5E129DD1;
 			remoteInfo = LabelReader;
 		};
-		5823B5A8410D4E57213E717D /* PBXContainerItemProxy */ = {
+		98FAB863C3997DCD46DF2DC5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 50FA07FDBCFEF033734E9D94 /* Project object */;
 			proxyType = 1;
@@ -24,21 +24,52 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		209628789525C4F6E86CACDE /* LabelReaderUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LabelReaderUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9417E2FCFD3F4CD33DFB3621 /* LabelReader.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LabelReader.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		98DFF1513A61C880DB1FAA52 /* LabelReaderTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LabelReaderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		209628789525C4F6E86CACDE /* LabelReaderUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LabelReaderUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A51E4ADE3A5C33EFBCF22AEE /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
-		9BEC71E7D5393C85B284C3A8 /* Features */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Features; sourceTree = "<group>"; };
-		F41F0CDE6FB28B9E83F4C74F /* Services */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Services; sourceTree = "<group>"; };
-		8F16C46FFEEFA719C36CB210 /* Models */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Models; sourceTree = "<group>"; };
-		5F320EE0D3C51FBC79827140 /* LabelReaderTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = LabelReaderTests; sourceTree = "<group>"; };
-		322FD469C8F11234B064A2BF /* LabelReaderUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = LabelReaderUITests; sourceTree = "<group>"; };
+		322FD469C8F11234B064A2BF /* LabelReaderUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LabelReaderUITests;
+			sourceTree = "<group>";
+		};
+		5F320EE0D3C51FBC79827140 /* LabelReaderTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LabelReaderTests;
+			sourceTree = "<group>";
+		};
+		8F16C46FFEEFA719C36CB210 /* Models */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Models;
+			sourceTree = "<group>";
+		};
+		9BEC71E7D5393C85B284C3A8 /* Features */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Features;
+			sourceTree = "<group>";
+		};
+		A51E4ADE3A5C33EFBCF22AEE /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		F41F0CDE6FB28B9E83F4C74F /* Services */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Services;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		4AA3C58F8CC9FC89A3FC4E44 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		6B561F8042B4C0B332193C93 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -53,16 +84,19 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		4AA3C58F8CC9FC89A3FC4E44 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		118B32849E5E3B14974B2995 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9417E2FCFD3F4CD33DFB3621 /* LabelReader.app */,
+				98DFF1513A61C880DB1FAA52 /* LabelReaderTests.xctest */,
+				209628789525C4F6E86CACDE /* LabelReaderUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		239DB0063A7A6D06414932A6 = {
 			isa = PBXGroup;
 			children = (
@@ -73,16 +107,6 @@
 				585654EC4123F96B9B049A2F /* Tests */,
 				118B32849E5E3B14974B2995 /* Products */,
 			);
-			sourceTree = "<group>";
-		};
-		118B32849E5E3B14974B2995 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				9417E2FCFD3F4CD33DFB3621 /* LabelReader.app */,
-				98DFF1513A61C880DB1FAA52 /* LabelReaderTests.xctest */,
-				209628789525C4F6E86CACDE /* LabelReaderUITests.xctest */,
-			);
-			name = Products;
 			sourceTree = "<group>";
 		};
 		585654EC4123F96B9B049A2F /* Tests */ = {
@@ -110,10 +134,10 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A51E4ADE3A5C33EFBCF22AEE /* App */,
-				9BEC71E7D5393C85B284C3A8 /* Features */,
-				F41F0CDE6FB28B9E83F4C74F /* Services */,
 				8F16C46FFEEFA719C36CB210 /* Models */,
+				9BEC71E7D5393C85B284C3A8 /* Features */,
+				A51E4ADE3A5C33EFBCF22AEE /* App */,
+				F41F0CDE6FB28B9E83F4C74F /* Services */,
 			);
 			name = LabelReader;
 			productName = LabelReader;
@@ -231,14 +255,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		DC8A5C4FEC2A22E47D4FA7D9 /* Sources */ = {
+		4BF8A866A7F01BB2FA9122FA /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		4BF8A866A7F01BB2FA9122FA /* Sources */ = {
+		DC8A5C4FEC2A22E47D4FA7D9 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -255,19 +279,128 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		899531C8C69AFE71CE5180EB /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 66706CD8C665543E5E129DD1 /* LabelReader */;
-			targetProxy = 98FAB863C3997DCD46DF2DC5 /* PBXContainerItemProxy */;
-		};
 		4BE4512EF87DE1AC797BE7FA /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 66706CD8C665543E5E129DD1 /* LabelReader */;
 			targetProxy = 5823B5A8410D4E57213E717D /* PBXContainerItemProxy */;
 		};
+		899531C8C69AFE71CE5180EB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 66706CD8C665543E5E129DD1 /* LabelReader */;
+			targetProxy = 98FAB863C3997DCD46DF2DC5 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		41E5CCF15565919993B48BCC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tuandungnguyen.labelreader.LabelReaderTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LabelReader.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LabelReader";
+			};
+			name = Release;
+		};
+		4D9F765C3A0FBC5C68BF9535 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5XKT3NQFSC;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Label Reader";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Label Reader uses the camera to read ingredient labels. Photos stay on your device.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tuandungnguyen.labelreader.LabelReader;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		61839F7D47D366D30520BB2D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tuandungnguyen.labelreader.LabelReaderUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LabelReader;
+			};
+			name = Debug;
+		};
+		683975BC594E6C7FB4196E60 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tuandungnguyen.labelreader.LabelReaderUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = LabelReader;
+			};
+			name = Release;
+		};
+		9557A5C3FBFBD4471505355A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 5XKT3NQFSC;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Label Reader";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Label Reader uses the camera to read ingredient labels. Photos stay on your device.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tuandungnguyen.labelreader.LabelReader;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		A5FF24E56F8584F782FFCE35 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -316,6 +449,23 @@
 			};
 			name = Debug;
 		};
+		B381A185AFF736B6E791896D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tuandungnguyen.labelreader.LabelReaderTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LabelReader.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LabelReader";
+			};
+			name = Debug;
+		};
 		CCDA407F3DEB156A5E8AD35B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -357,138 +507,14 @@
 			};
 			name = Release;
 		};
-		9557A5C3FBFBD4471505355A /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Label Reader";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Label Reader uses the camera to read ingredient labels. Photos stay on your device.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.labelreader.LabelReader;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		4D9F765C3A0FBC5C68BF9535 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Label Reader";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Label Reader uses the camera to read ingredient labels. Photos stay on your device.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.labelreader.LabelReader;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
-		B381A185AFF736B6E791896D /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.labelreader.LabelReaderTests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LabelReader.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LabelReader";
-			};
-			name = Debug;
-		};
-		41E5CCF15565919993B48BCC /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.labelreader.LabelReaderTests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LabelReader.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LabelReader";
-			};
-			name = Release;
-		};
-		61839F7D47D366D30520BB2D /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.labelreader.LabelReaderUITests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				TEST_TARGET_NAME = LabelReader;
-			};
-			name = Debug;
-		};
-		683975BC594E6C7FB4196E60 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.labelreader.LabelReaderUITests;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-				TEST_TARGET_NAME = LabelReader;
-			};
-			name = Release;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		E239F13121C1BA1B4F66D197 /* Build configuration list for PBXProject "LabelReader" */ = {
+		1380250C6F185980B9E72B64 /* Build configuration list for PBXNativeTarget "LabelReaderTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A5FF24E56F8584F782FFCE35 /* Debug */,
-				CCDA407F3DEB156A5E8AD35B /* Release */,
+				B381A185AFF736B6E791896D /* Debug */,
+				41E5CCF15565919993B48BCC /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -502,11 +528,11 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		1380250C6F185980B9E72B64 /* Build configuration list for PBXNativeTarget "LabelReaderTests" */ = {
+		E239F13121C1BA1B4F66D197 /* Build configuration list for PBXProject "LabelReader" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				B381A185AFF736B6E791896D /* Debug */,
-				41E5CCF15565919993B48BCC /* Release */,
+				A5FF24E56F8584F782FFCE35 /* Debug */,
+				CCDA407F3DEB156A5E8AD35B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

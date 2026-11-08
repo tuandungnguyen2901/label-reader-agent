@@ -60,18 +60,56 @@ enum IngredientFlag: String, Codable, CaseIterable, Sendable {
     var isWorthKnowing: Bool { self != .ok }
 }
 
+/// How much the food needs an ingredient. Three levels so the middle ground has a place.
+enum NeedLevel: String, Codable, CaseIterable, Sendable {
+    /// The food is made of it.
+    case need
+    /// A helper that does a real job; fine to have.
+    case okay
+    /// Only for looks, taste boost or shelf life; the food would be fine without it.
+    case skip
+
+    init?(lenient raw: String) {
+        switch raw.trimmed.lowercased() {
+        case "need", "need it", "yes", "true", "essential": self = .need
+        case "okay", "ok", "fine", "maybe", "helper": self = .okay
+        case "skip", "no", "false", "don't need", "dont need", "not needed": self = .skip
+        default: return nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .need: "Need it"
+        case .okay: "Okay to have"
+        case .skip: "Don't need"
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .need: "checkmark.circle.fill"
+        case .okay: "circle.lefthalf.filled"
+        case .skip: "xmark.circle.fill"
+        }
+    }
+}
+
 /// One ingredient card, in label order.
 struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
     /// Position on the label (0-based). Also serves as a stable id within one analysis.
     var position: Int
     var name: String
+    /// Everyday name, e.g. "Food dye" for Red 40. Empty when the explainer didn't send one.
+    var simpleName: String
     var descriptor: String
     /// What it does (max 10 words).
     var whatItDoes: String
     /// In your body (max 16 words).
     var inYourBody: String
-    /// "Need it?" badge.
-    var needIt: Bool
+    /// Need it / Okay to have / Don't need.
+    var need: NeedLevel
+    /// True unless it's "Don't need". Kept for older code and saved scans.
     /// Max 8 words why.
     var needItWhy: String
     var flag: IngredientFlag
@@ -83,27 +121,30 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
     init(
         position: Int,
         name: String,
+        simpleName: String = "",
         descriptor: String = "",
         whatItDoes: String = "",
         inYourBody: String = "",
         needIt: Bool = true,
+        need: NeedLevel? = nil,
         needItWhy: String = "",
         flag: IngredientFlag = .ok,
         flagNote: String? = nil
     ) {
         self.position = position
         self.name = name
+        self.simpleName = simpleName
         self.descriptor = descriptor
         self.whatItDoes = whatItDoes
         self.inYourBody = inYourBody
-        self.needIt = needIt
+        self.need = need ?? (needIt ? .need : .skip)
         self.needItWhy = needItWhy
         self.flag = flag
         self.flagNote = flagNote
     }
 
     enum CodingKeys: String, CodingKey {
-        case position, name, descriptor, whatItDoes, inYourBody, needIt, needItWhy, flag, flagNote
+        case position, name, simpleName, descriptor, whatItDoes, inYourBody, need, needIt, needItWhy, flag, flagNote
     }
 
     init(from decoder: Decoder) throws {
@@ -115,14 +156,76 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
         }
         self.name = name
         position = (try? c.decode(Int.self, forKey: .position)) ?? -1
+        simpleName = (try? c.decode(String.self, forKey: .simpleName))?.trimmed ?? ""
         descriptor = (try? c.decode(String.self, forKey: .descriptor))?.trimmed ?? ""
         whatItDoes = (try? c.decode(String.self, forKey: .whatItDoes))?.trimmed ?? ""
         inYourBody = (try? c.decode(String.self, forKey: .inYourBody))?.trimmed ?? ""
-        needIt = Self.decodeNeedIt(c) ?? true
+        // "need" wins; older answers only have needIt. Unknown is the middle level, never a guessed "need".
+        if let raw = try? c.decode(String.self, forKey: .need), let level = NeedLevel(lenient: raw) {
+            need = level
+        } else if let old = Self.decodeNeedIt(c) {
+            need = old ? .need : .skip
+        } else {
+            need = .okay
+        }
         needItWhy = (try? c.decode(String.self, forKey: .needItWhy))?.trimmed ?? ""
         flag = (try? c.decode(IngredientFlag.self, forKey: .flag)) ?? .ok
         let note = (try? c.decodeIfPresent(String.self, forKey: .flagNote))?.trimmed
         flagNote = (note?.isEmpty ?? true) ? nil : note
+    }
+
+    var needIt: Bool { need != .skip }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(position, forKey: .position)
+        try c.encode(name, forKey: .name)
+        try c.encode(simpleName, forKey: .simpleName)
+        try c.encode(descriptor, forKey: .descriptor)
+        try c.encode(whatItDoes, forKey: .whatItDoes)
+        try c.encode(inYourBody, forKey: .inYourBody)
+        try c.encode(need, forKey: .need)
+        try c.encode(needIt, forKey: .needIt)
+        try c.encode(needItWhy, forKey: .needItWhy)
+        try c.encode(flag, forKey: .flag)
+        try c.encodeIfPresent(flagNote, forKey: .flagNote)
+    }
+
+    /// The everyday name to show: the explainer's, else a local guess, else the label name.
+    var everydayName: String {
+        if !simpleName.isEmpty { return simpleName }
+        return SimpleTerms.everyday(name: name, descriptor: descriptor) ?? name
+    }
+
+    /// Row title and subtitle for a level. The label name is never lost: it's the title or the subtitle,
+    /// except at Simplest, where the details show it.
+    func display(at level: SimpleLevel) -> (title: String, subtitle: String?) {
+        let everyday = everydayName
+        let same = everyday.caseInsensitiveCompare(name) == .orderedSame
+        switch level {
+        case .simplest:
+            return (everyday, nil)
+        case .simple:
+            return (everyday, same ? nil : name)
+        case .detailed:
+            return (name, descriptor.isEmpty ? (same ? nil : everyday) : descriptor)
+        }
+    }
+
+    /// The plain-words explanation shown to the right of the label name, or nil when there's nothing to add.
+    /// Simplest/Simple: the everyday term ("Food dye"). Detailed: the descriptor ("synthetic color (E129)").
+    func plainWords(at level: SimpleLevel) -> String? {
+        let everyday = everydayName
+        let same = everyday.caseInsensitiveCompare(name) == .orderedSame
+        let descriptor = descriptor.trimmed
+        switch level {
+        case .simplest, .simple:
+            if !same { return everyday }
+            return descriptor.isEmpty ? nil : descriptor
+        case .detailed:
+            if !descriptor.isEmpty { return descriptor }
+            return same ? nil : everyday
+        }
     }
 
     /// Accepts `true`/`false`, `"yes"`/`"no"`, or `"true"`/`"false"`.

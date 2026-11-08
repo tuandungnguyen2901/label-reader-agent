@@ -22,7 +22,7 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(camera.waitForExistence(timeout: 10))
         assertTappable(camera, in: app)
         assertTappable(app.buttons["scan.photo"], in: app)
-        let editor = app.textViews["scan.labelText"]
+        let editor = app.scanTextEditor()
         XCTAssertTrue(reveal(editor, in: app), "Label text editor is reachable")
         editor.tap()
         editor.typeText("Ingredients: water, sugar, peanuts, sodium nitrite")
@@ -39,7 +39,7 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["result.verdict"].exists)
         let verdict = app.descendants(matching: .any)["result.verdict"]
         XCTAssertTrue(verdict.label.hasPrefix("Verdict:"), "Verdict is spoken as words: \(verdict.label)")
-        assertTappable(app.buttons["result.readAloud"], in: app)
+        assertTappable(app.buttons["result.readAloud"], in: app, maxSwipes: 20)  // stacked bar sits below a long result
         assertTappable(app.buttons["result.askMore"], in: app)
 
         // Ask more sheet, at the same text size.
@@ -57,21 +57,23 @@ final class AccessibilityUITests: XCTestCase {
         buy.tap()
         XCTAssertTrue(app.descendants(matching: .any)["result.buy.confirm"].waitForExistence(timeout: 5))
 
-        let worthKnowing = app.buttons["result.filter.worthKnowing"]
-        assertTappable(worthKnowing, in: app)
-        worthKnowing.tap()
-        XCTAssertTrue(worthKnowing.isSelected)
-        let all = app.buttons["result.filter.all"]
-        assertTappable(all, in: app)
-        all.tap()
-        XCTAssertTrue(all.isSelected)
+        let labelOrder = app.buttons["result.order.label"]
+        assertTappable(labelOrder, in: app)
+        XCTAssertTrue(tapUntilSelected(labelOrder), "Label order selected")
+        let importance = app.buttons["result.order.importance"]
+        assertTappable(importance, in: app)
+        XCTAssertTrue(tapUntilSelected(importance), "Importance order selected")
+        assertTappable(app.buttons["result.group.rest"], in: app)
         assertTappable(app.buttons["result.card.1.header"], in: app)
         assertTappable(app.buttons["compare.open"], in: app)
 
         // My Shelf: the result was saved; re-open it and reach Rescan.
         app.tabBars.buttons["My Shelf"].tap()
         let row = app.buttons.matching(identifier: "shelf.row").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        // The "now matches what you avoid" banner is tall at this size and pushes the row below the fold,
+        // and a lazy list only creates rows near the screen, so scroll to it instead of just waiting.
+        XCTAssertTrue(app.descendants(matching: .any)["shelf.list"].waitForExistence(timeout: 10))
+        XCTAssertTrue(reveal(row, in: app), "Shelf row is reachable")
         assertTappable(row, in: app)
         row.tap()
         XCTAssertTrue(app.staticTexts["result.headline"].waitForExistence(timeout: 10))
@@ -108,11 +110,22 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Helpers
 
+    /// A tap that lands while the list is still coasting from the last swipe only stops the scroll,
+    /// so tap again (up to 3 times) if the button isn't selected yet.
+    private func tapUntilSelected(_ element: XCUIElement) -> Bool {
+        for _ in 0..<3 {
+            element.tap()
+            let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: element)
+            if XCTWaiter().wait(for: [done], timeout: 2) == .completed { return true }
+        }
+        return false
+    }
+
     /// Scrolls until the element can be tapped, then checks it is at least 48pt tall.
     /// Lazy lists only create rows near the screen, so this scrolls before expecting the element to exist.
-    private func assertTappable(_ element: XCUIElement, in app: XCUIApplication,
+    private func assertTappable(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 8,
                                 file: StaticString = #filePath, line: UInt = #line) {
-        guard reveal(element, in: app) else {
+        guard reveal(element, in: app, maxSwipes: maxSwipes) else {
             XCTFail("\(element) exists and is hittable", file: file, line: line)
             return
         }

@@ -13,7 +13,7 @@ final class CompareUITests: XCTestCase {
         app.launch()
 
         // First: red 40 is a "watch" flag in MockExplainer → caution.
-        let editor = app.textViews["scan.labelText"]
+        let editor = app.scanTextEditor()
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("Ingredients: water, sugar, red 40")

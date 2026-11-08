@@ -1,56 +1,55 @@
-// Cloudflare Worker: POST /v1/explain -> Claude -> analysis JSON. Contract: docs/BACKEND.md.
-import Anthropic from "@anthropic-ai/sdk";
+// Cloudflare Worker: POST /v1/explain -> (cache) -> Gemini or Claude -> analysis JSON. Contract: docs/BACKEND.md.
 import { handle } from "./handler.ts";
-import type { Explain, ExplainResult, RateLimiter } from "./handler.ts";
-import { SYSTEM_PROMPT, userMessage } from "./prompt.ts";
-import { analysisSchema } from "./schema.ts";
+import type { RateLimiter } from "./handler.ts";
+import { claudeGenerate, geminiGenerate } from "./llm.ts";
+import type { Generate } from "./llm.ts";
+import { makeExplain } from "./pipeline.ts";
+import { D1Store } from "./store.ts";
+import type { D1Like } from "./store.ts";
 
 interface Env {
-  ANTHROPIC_API_KEY: string;
+  /** "gemini" (default when GEMINI_API_KEY is set) or "claude". */
+  LLM_PROVIDER?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_THINKING_LEVEL?: string;
+  ANTHROPIC_API_KEY?: string;
   CLAUDE_MODEL?: string;
+  /** D1 cost cache. Optional: without it every scan calls the model. */
+  DB?: D1Like;
   LIMITER?: RateLimiter;
+  /** Salt for the requester hash used by the cache's two-source check (wrangler secret put CACHE_SALT). */
+  CACHE_SALT?: string;
 }
 
-function claudeExplainer(env: Env): Explain {
-  // The app gives up after 30 s, so answer well before that and never retry here.
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 25_000, maxRetries: 0 });
-  const model = env.CLAUDE_MODEL || "claude-opus-5-5";
-
-  return async ({ labelText, avoiding, strict }): Promise<ExplainResult> => {
-    try {
-      const message = await client.beta.messages.create({
-        model,
-        max_tokens: 8000,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: userMessage(labelText, avoiding, strict) }],
-        output_config: {
-          effort: "low", // short, well-specified task: keeps latency and cost down
-          format: { type: "json_schema", schema: analysisSchema },
-        },
-        // On a safety decline, the API re-runs the request on its recommended fallback model.
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-      });
-      if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return { kind: "declined" };
-      const json = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-      return json ? { kind: "ok", json } : { kind: "error" };
-    } catch (err) {
-      if (err instanceof Anthropic.RateLimitError) return { kind: "busy" };
-      if (err instanceof Anthropic.APIConnectionTimeoutError) return { kind: "timeout" };
-      // Log the status only; never the label text.
-      console.error("claude error", err instanceof Anthropic.APIError ? err.status : "network");
-      return { kind: "error" };
-    }
-  };
+function pickModel(env: Env): Generate | null {
+  const provider = env.LLM_PROVIDER || (env.GEMINI_API_KEY ? "gemini" : "claude");
+  if (provider === "gemini" && env.GEMINI_API_KEY) {
+    return geminiGenerate({
+      apiKey: env.GEMINI_API_KEY,
+      model: env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+      thinkingLevel: env.GEMINI_THINKING_LEVEL || undefined,
+    });
+  }
+  if (provider === "claude" && env.ANTHROPIC_API_KEY) {
+    return claudeGenerate(env.ANTHROPIC_API_KEY, env.CLAUDE_MODEL || "claude-opus-5-5");
+  }
+  return null;
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    if (!env.ANTHROPIC_API_KEY && new URL(request.url).pathname !== "/health") {
+  async fetch(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+    const generate = pickModel(env);
+    if (!generate && new URL(request.url).pathname !== "/health") {
       return new Response("Server not configured", { status: 500 });
     }
+    const explain = makeExplain({
+      generate: generate!,
+      store: env.DB ? new D1Store(env.DB) : undefined,
+      defer: (p) => ctx.waitUntil(p.catch((e) => console.error("cache write failed", String(e).slice(0, 80)))),
+    });
     const started = Date.now();
-    const res = await handle(request, claudeExplainer(env), env.LIMITER);
+    const res = await handle(request, explain, env.LIMITER, { cacheSalt: env.CACHE_SALT });
     console.log(JSON.stringify({ status: res.status, ms: Date.now() - started }));
     return res;
   },

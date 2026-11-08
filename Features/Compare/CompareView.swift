@@ -7,6 +7,8 @@ struct CompareScreen: View {
     let explainer: any LabelExplainer
     /// Set when the first product is a Shelf item: its saved name names it.
     var shelfSource: CompareShelfSource? = nil
+    /// Set when Compare starts from My Shelf with both products already chosen.
+    var secondShelfItem: SavedScan? = nil
     @State private var model: CompareViewModel?
 
     var body: some View {
@@ -21,6 +23,7 @@ struct CompareScreen: View {
             if model == nil {
                 let model = CompareViewModel(first: first, avoiding: avoiding, explainer: explainer)
                 if let shelfSource { model.useFirstFromShelf(id: shelfSource.id, name: shelfSource.name) }
+                if let secondShelfItem { model.pickSecond(from: secondShelfItem) }
                 self.model = model
             }
         }
@@ -44,7 +47,7 @@ struct CompareView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let result = model.result {
-                    CompareAnswerCard(result: result)
+                    CompareAnswerCard(result: result, stacked: stacked)
                     sides(result)
                     changeButton
                     CompareDetailsSection(model: model)
@@ -123,7 +126,7 @@ struct CompareView: View {
     private var footer: some View {
         Text("Prices are what you entered. Check the shelf tag.")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.mutedText)
             .accessibilityIdentifier("compare.footer")
     }
 }
@@ -133,14 +136,19 @@ struct CompareView: View {
 /// "Better pick: X" (or "About the same"), up to 3 reasons, and the price line. Read first by VoiceOver.
 struct CompareAnswerCard: View {
     let result: CompareResult
+    /// Stack the two summary tiles (narrow screens, large text).
+    var stacked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(result.answer, systemImage: result.winner == nil ? "equal.circle.fill" : "hand.thumbsup.fill")
                 .font(.title2.bold())
                 .accessibilityIdentifier("compare.answerText")
+            CompareWinnerStrip(result: result, stacked: stacked)
             if !result.reasons.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("Why")
+                        .font(.headline)
                     ForEach(result.reasons, id: \.self) { reason in
                         Label(reason, systemImage: "checkmark")
                             .font(.body)
@@ -184,6 +192,58 @@ struct CompareAnswerCard: View {
     }
 }
 
+// MARK: - Winner at a glance
+
+/// Both products side by side, the better pick marked, before the reasons. VoiceOver hears this in the answer
+/// and again on each side card, so the strip itself is visual only.
+struct CompareWinnerStrip: View {
+    let result: CompareResult
+    let stacked: Bool
+
+    var body: some View {
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
+            ForEach(CompareSide.allCases, id: \.self) { side in
+                tile(result.summary(for: side), isWinner: result.winner == side)
+            }
+        }
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("compare.winnerStrip")
+    }
+
+    private func tile(_ summary: CompareSideSummary, isWinner: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if isWinner {
+                Label("Better pick", systemImage: "star.fill")
+                    .font(.caption.weight(.bold))
+                    .textCase(.uppercase)
+            } else if result.winner == nil {
+                Label("Same", systemImage: "equal")
+                    .font(.caption.weight(.bold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.mutedText)
+            }
+            Text(summary.name)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+            ShelfVerdictBadge(verdict: summary.verdict)
+            Text(summary.watchCount == 0 ? "Nothing to watch" : "\(summary.watchCount) to watch")
+                .font(.footnote)
+                .foregroundStyle(Color.mutedText)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(isWinner ? Color.accentColor : Color(.separator), lineWidth: isWinner ? 2.5 : 1)
+        )
+    }
+}
+
 // MARK: - One side
 
 /// One product's facts. VoiceOver reads it as one group; tapping opens the full ingredient cards.
@@ -221,7 +281,7 @@ struct CompareSideCard: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Only in this one")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.mutedText)
                         .textCase(.uppercase)
                     Text(summary.onlyHere.joined(separator: ", "))
                         .font(.subheadline)
@@ -353,7 +413,7 @@ struct CompareProductFields: View {
             if !price.isEmpty && price.price == nil {
                 Text("Enter a price and a size above zero.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.mutedText)
             }
         }
         .padding(12)

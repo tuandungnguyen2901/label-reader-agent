@@ -1,13 +1,27 @@
 // Request handling with no SDK import, so it can be unit-tested with a fake explainer.
+import { sha256 } from "./split.ts";
 
 export const MAX_LABEL_CHARS = 8000;
 export const MAX_AVOID = 20;
 export const MAX_AVOID_CHARS = 60;
 
+export const LEVELS = ["simplest", "simple", "detailed"] as const;
+export type Level = (typeof LEVELS)[number];
+
 export interface ExplainRequest {
   labelText: string;
   avoiding: string[];
+  level: Level;
   strict: boolean;
+  /** Salted SHA-256 of the client IP, for the cache's two-source check. Never the raw IP. */
+  requester?: string;
+}
+
+/** Used when CACHE_SALT isn't set. Set CACHE_SALT so requester hashes can't be matched to IPs offline. */
+export const DEFAULT_CACHE_SALT = "label-reader-cache-salt-v1";
+
+export async function requesterHash(ip: string, salt?: string): Promise<string> {
+  return sha256(`${salt || DEFAULT_CACHE_SALT}\u0000${ip}`);
 }
 
 /** Result of one Claude call. `ok` carries the JSON text; the other kinds map to HTTP statuses. */
@@ -46,17 +60,25 @@ export function parseBody(body: unknown): ExplainRequest | string {
     avoiding.push(item);
     if (avoiding.length === MAX_AVOID) break;
   }
-  return { labelText, avoiding, strict: b.strict === true };
+  // Older apps don't send a level; unknown values fall back to the default rather than failing the scan.
+  const level: Level = LEVELS.includes(b.level as Level) ? (b.level as Level) : "simple";
+  return { labelText, avoiding, level, strict: b.strict === true };
 }
 
-export async function handle(request: Request, explain: Explain, limiter?: RateLimiter): Promise<Response> {
+export async function handle(
+  request: Request,
+  explain: Explain,
+  limiter?: RateLimiter,
+  opts: { cacheSalt?: string } = {},
+): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === "/health" && request.method === "GET") return text("ok", 200);
   if (pathname !== "/v1/explain") return text("Not found", 404);
   if (request.method !== "POST") return text("Method not allowed", 405);
 
+  const ip = request.headers.get("CF-Connecting-IP");
   if (limiter) {
-    const key = request.headers.get("CF-Connecting-IP") ?? "unknown";
+    const key = ip ?? "unknown";
     const { success } = await limiter.limit({ key });
     if (!success) return text("Busy", 429);
   }
@@ -72,6 +94,7 @@ export async function handle(request: Request, explain: Explain, limiter?: RateL
   const parsed = parseBody(body);
   if (typeof parsed === "string") return text(parsed, 400);
 
+  if (ip) parsed.requester = await requesterHash(ip, opts.cacheSalt);
   const result = await explain(parsed);
   switch (result.kind) {
     case "ok":

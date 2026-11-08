@@ -4,14 +4,18 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var explainer: ExplainerSettings
     @AppStorage(TextSize.stepDefaultsKey) private var textStep = 0
+    @AppStorage(SimpleLevel.defaultsKey) private var levelRaw = SimpleLevel.default.rawValue
+    @AppStorage(OnboardingGate.replayDefaultsKey) private var introReplay = 0
     @Environment(\.systemDynamicTypeSize) private var systemSize
     @FocusState private var urlFocused: Bool
 
     var body: some View {
         Form {
             textSizeSection
+            simpleLevelSection
             explainerSection
             privacySection
+            introSection
             ShelfSettingsSection()
         }
         .navigationTitle("Settings")
@@ -21,6 +25,55 @@ struct SettingsView: View {
                 Button("Done") { urlFocused = false }
             }
         }
+    }
+
+    // MARK: How simple
+
+    private var simpleLevelSection: some View {
+        Section {
+            ForEach(SimpleLevel.allCases) { level in
+                Button {
+                    levelRaw = level.rawValue
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: levelRaw == level.rawValue ? "checkmark.circle.fill" : "circle")
+                            .font(.title3)
+                            .foregroundStyle(levelRaw == level.rawValue ? Color("AccentFill") : .secondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(level.title).font(.headline)
+                            Text(level.summary).font(.subheadline).foregroundStyle(.secondary)
+                            example(level)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(level.title). \(level.summary)")
+                .accessibilityAddTraits(levelRaw == level.rawValue ? [.isButton, .isSelected] : .isButton)
+                .accessibilityIdentifier("settings.level.\(level.rawValue)")
+            }
+        } header: {
+            Text("How simple?")
+        } footer: {
+            Text("Names change right away. Explanations use the new level on your next scan.")
+        }
+    }
+
+    private func example(_ level: SimpleLevel) -> some View {
+        let ex = level.example
+        return HStack(spacing: 6) {
+            Text(ex.title).font(.subheadline.weight(.semibold))
+            if let subtitle = ex.subtitle {
+                Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: Text size
@@ -114,6 +167,24 @@ struct SettingsView: View {
             Text("Explanations")
         } footer: {
             Text("Your proxy talks to Claude. No API key lives in the app.")
+        }
+    }
+
+    // MARK: Intro
+
+    private var introSection: some View {
+        Section {
+            Button {
+                introReplay += 1  // RootView's onboarding presenter shows the intro when this changes
+            } label: {
+                Label("Show intro again", systemImage: "sparkles")
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityHint("Shows the three welcome screens.")
+            .accessibilityIdentifier("settings.showIntro")
+        } header: {
+            Text("Intro")
         }
     }
 

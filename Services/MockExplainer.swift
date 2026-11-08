@@ -36,6 +36,7 @@ struct MockExplainer: LabelExplainer {
             let fixture = MockFixtures.match(name)
             if let allergen = fixture?.allergen, !allergens.contains(allergen) { allergens.append(allergen) }
             var card = fixture?.card(position: index, name: name) ?? MockFixtures.generic(position: index, name: name)
+            card.simpleName = SimpleTerms.everyday(name: name, descriptor: card.descriptor) ?? ""
             if avoids(avoiding, name: name, allergen: fixture?.allergen, tags: fixture?.tags ?? []) {
                 card.flag = .watch
                 card.flagNote = "You said you're avoiding this."
@@ -126,6 +127,8 @@ enum MockFixtures {
         var needIt: Bool
         var needItWhy: String
         var flag: IngredientFlag
+        /// Overrides needIt with the middle level where that's the honest answer.
+        var need: NeedLevel? = nil
         var flagNote: String?
         var allergen: String?
         var tags: Set<String> = []
@@ -138,6 +141,7 @@ enum MockFixtures {
                 whatItDoes: whatItDoes,
                 inYourBody: inYourBody,
                 needIt: needIt,
+                need: need,
                 needItWhy: needItWhy,
                 flag: flag,
                 flagNote: flagNote
@@ -197,13 +201,13 @@ enum MockFixtures {
               allergen: "eggs", tags: ["animal"]),
         Entry(keywords: ["gelatin"], descriptor: "gelling agent", whatItDoes: "Makes it chewy",
               inYourBody: "Protein from animal parts. Nothing you'll notice.",
-              needIt: false, needItWhy: "Texture only", flag: .ok, tags: ["animal"]),
+              needIt: false, needItWhy: "Makes it chewy", flag: .ok, need: .okay, tags: ["animal"]),
         Entry(keywords: ["wheat"], descriptor: "grain", whatItDoes: "Gives structure",
               inYourBody: "Carbs for energy. Contains gluten.",
               needIt: true, needItWhy: "It's the base", flag: .ok, allergen: "wheat"),
         Entry(keywords: ["soy lecithin", "soy"], descriptor: "emulsifier", whatItDoes: "Keeps oil and water mixed",
               inYourBody: "Tiny amount. Nothing you'll notice.",
-              needIt: false, needItWhy: "Smooth texture only", flag: .ok, allergen: "soy"),
+              needIt: false, needItWhy: "Keeps it smooth", flag: .ok, need: .okay, allergen: "soy"),
         Entry(keywords: ["sesame"], descriptor: "seed", whatItDoes: "Nutty flavor",
               inYourBody: "Healthy fats. A common allergen.",
               needIt: true, needItWhy: "Part of the recipe", flag: .ok, allergen: "sesame"),
@@ -212,13 +216,13 @@ enum MockFixtures {
               needIt: true, needItWhy: "It's the actual food", flag: .ok),
         Entry(keywords: ["salt"], descriptor: "seasoning", whatItDoes: "Adds flavor",
               inYourBody: "Sodium. Fine in small amounts.",
-              needIt: true, needItWhy: "Flavor and balance", flag: .ok),
+              needIt: true, needItWhy: "Flavor and balance", flag: .ok, need: .okay),
         Entry(keywords: ["water"], descriptor: "base", whatItDoes: "Liquid base",
               inYourBody: "Just water.",
               needIt: true, needItWhy: "Part of the recipe", flag: .ok),
         Entry(keywords: ["citric acid"], descriptor: "acid", whatItDoes: "Adds tang, keeps it fresh",
               inYourBody: "Same acid as in lemons. Nothing you'll notice.",
-              needIt: false, needItWhy: "Flavor and shelf life", flag: .ok),
+              needIt: false, needItWhy: "Flavor and shelf life", flag: .ok, need: .okay),
         Entry(keywords: ["natural flavor", "artificial flavor", "flavour", "flavor"], descriptor: "flavoring",
               whatItDoes: "Adds or boosts taste",
               inYourBody: "Tiny amounts. Nothing you'll notice.",
@@ -237,7 +241,7 @@ enum MockFixtures {
             descriptor: "ingredient",
             whatItDoes: "Part of the recipe",
             inYourBody: "Nothing you'll notice.",
-            needIt: true,
+            need: .okay,
             needItWhy: "Part of the recipe",
             flag: .ok
         )
@@ -261,6 +265,9 @@ enum MockNutrition {
         if let raw = firstMatch(#"serving\s+size\s*:?\s*([^,;\n]+)"#, in: text)?.first {
             let size = raw.trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "."))
             facts.servingSize = size.isEmpty ? nil : size
+        }
+        if let raw = firstMatch(#"calories\s*:?\s*([0-9][0-9,]*)"#, in: text)?.first {
+            facts.calories = NutrientAmountParser.number(raw)
         }
         let patterns: [(Nutrient, String)] = [
             (.addedSugar, #"added\s+sugars?\s*:?\s*"# + amount),

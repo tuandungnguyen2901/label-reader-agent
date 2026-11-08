@@ -24,7 +24,9 @@ struct SavedScanDetailView: View {
                     analysis: analysis, avoiding: scanModel.avoiding, compareExplainer: scanModel.explainer,
                     purchaseName: item.name, purchaseShelfItemID: item.id,
                     compareShelfSource: CompareShelfSource(id: item.id, name: item.name),
-                    topContent: inline ? AnyView(infoBar(analysis, inline: true)) : nil
+                    topContent: inline ? AnyView(infoBar(analysis, inline: true)) : nil,
+                    productName: item.name,
+                    scannedText: item.labelText
                 )
                     .safeAreaInset(edge: .bottom) {
                         if !inline { infoBar(analysis, inline: false) }

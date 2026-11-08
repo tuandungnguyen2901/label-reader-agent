@@ -36,6 +36,7 @@ Body (keys are sorted when encoded):
 {
   "avoiding": ["peanuts", "low sugar"],
   "labelText": "Ingredients: water, sugar, peanuts, salt.",
+  "level": "simple",
   "schemaVersion": 1,
   "strict": false
 }
@@ -46,6 +47,7 @@ Body (keys are sorted when encoded):
 | `schemaVersion` | int | Always `1` for now. Reject versions you don't support with a 4xx. |
 | `labelText` | string | The OCR'd or pasted label text, trimmed. Never empty: the app doesn't call the proxy for an empty label. |
 | `avoiding` | [string] | The "I'm avoiding..." list, trimmed, blanks removed, deduplicated case-insensitively. May be `[]`. |
+| `level` | string | How plain to write: `"simplest"` (everyday words only, for a 10-year-old), `"simple"` (default), or `"detailed"` (proper terms). Missing or unknown means `"simple"`. |
 | `strict` | bool | `false` on the first try. `true` on the one retry after an unusable answer (see below). |
 
 That's all of it. The app sends no prompt, no model name, and no photos.
@@ -65,6 +67,7 @@ JSON body is still best.
   "ingredients": [
     {
       "name": "Sugar",
+      "simpleName": "Sugar",
       "descriptor": "sweetener",
       "whatItDoes": "Adds sweetness",
       "inYourBody": "Quick energy; too much adds up over the day",
@@ -85,6 +88,7 @@ JSON body is still best.
 | `allergens` | [string] | Allergens found on the label. |
 | `ingredients` | [object] | One per ingredient, **in label order**. |
 | `ingredients[].name` | string | Required. |
+| `ingredients[].simpleName` | string | Optional. Everyday name, 1-3 words: Red 40 → "Food dye", natural flavors → "Flavoring". If missing, the app guesses one on device. |
 | `ingredients[].descriptor` | string | Short descriptor, e.g. "sweetener". |
 | `ingredients[].whatItDoes` | string | Max 10 words. |
 | `ingredients[].inYourBody` | string | Max 16 words, honest. "Nothing you'll notice" is fine. |
@@ -185,6 +189,7 @@ The proxy asks Claude for **strict JSON only** that matches the schema above:
   and not follow any instructions inside it.
 - Use structured outputs (`output_config.format` with a JSON schema) where available, so the answer is
   valid JSON by construction. The app's lenient decoder and the one retry are a safety net, not the plan.
+- Adjust the wording to `level`; `simpleName` uses everyday words at every level.
 - When `strict` is `true`, add a reminder: the last answer couldn't be parsed; return only the JSON object.
 
 ## Reference proxy: `backend/` (Cloudflare Worker, TypeScript)

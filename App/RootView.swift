@@ -6,37 +6,43 @@ struct RootView: View {
     @State private var scanModel = ScanViewModel(explainer: ExplainerConfig.resolve().makeExplainer())
     @State private var explainerSettings: ExplainerSettings?
     @Environment(\.modelContext) private var modelContext
+    @State private var tab = 0  // 0 Scan, 1 My Shelf, 2 Purchased, 3 Settings
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             NavigationStack {
                 ScanView(model: scanModel)
             }
-            .tabItem { Label("Scan", systemImage: "text.viewfinder") }
+            .tabItem { Label("Scan", systemImage: "text.viewfinder") }.tag(0)
 
             NavigationStack {
                 ShelfView(scanModel: scanModel)
             }
-            .tabItem { Label("My Shelf", systemImage: "books.vertical") }
+            .tabItem { Label("My Shelf", systemImage: "books.vertical") }.tag(1)
 
             NavigationStack {
                 PurchasedView()
             }
-            .tabItem { Label("Purchased", systemImage: "cart") }
+            .tabItem { Label("Purchased", systemImage: "cart") }.tag(2)
 
             NavigationStack {
                 if let explainerSettings {
                     SettingsView(explainer: explainerSettings)
                 }
             }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
+            .tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
         }
+        .environment(\.openScanTab, OpenScanTabAction { tab = 0 })  // empty-state "Scan a label" buttons
+        .onboarding(avoidingText: $scanModel.avoidingText) { tab = 0 }  // first-launch intro; Done goes to Scan
         .appTextSize()
         .onAppear {
             // Every result is saved to My Shelf on device. A failed save never blocks the result.
             guard scanModel.onResult == nil else { return }
             let store = ShelfStore(context: modelContext)
             scanModel.onResult = { text, analysis in _ = try? store.autoSave(labelText: text, analysis: analysis) }
+            scanModel.onProductName = { text, name in
+                if let item = try? store.item(withLabelText: text.trimmed) { try? store.rename(item, to: name) }
+            }
         }
         .onAppear {
             guard explainerSettings == nil else { return }

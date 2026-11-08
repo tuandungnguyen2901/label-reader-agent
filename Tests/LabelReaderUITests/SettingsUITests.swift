@@ -20,7 +20,10 @@ final class SettingsUITests: XCTestCase {
             app.buttons["settings.textSize.reset"].tap()  // left over from an earlier run
         }
         XCTAssertEqual(value.label, "Text size: Standard")
-        XCTAssertTrue(app.staticTexts["No account. No tracking."].exists, "Privacy note is shown")
+        let privacy = app.staticTexts["No account. No tracking."]
+        for _ in 0..<6 where !privacy.exists { app.swipeUp() }  // the list is longer now (Intro section)
+        XCTAssertTrue(privacy.exists, "Privacy note is shown")
+        for _ in 0..<6 where !app.buttons["settings.textSize.larger"].isHittable { app.swipeDown() }
 
         app.buttons["settings.textSize.larger"].tap()
         app.buttons["settings.textSize.larger"].tap()

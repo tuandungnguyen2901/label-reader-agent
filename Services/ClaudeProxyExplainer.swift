@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Contract (details in docs/BACKEND.md):
 ///   POST {baseURL}/v1/explain
-///   body: { "schemaVersion": 1, "labelText": "...", "avoiding": ["..."], "strict": false }
+///   body: { "schemaVersion": 1, "labelText": "...", "avoiding": ["..."], "level": "simple", "strict": false }
 ///   200 → the analysis JSON. Code fences or extra prose are tolerated.
 /// If the 200 body isn't a usable analysis, we retry once with `"strict": true`.
 struct ClaudeProxyExplainer: LabelExplainer {
@@ -25,6 +25,8 @@ struct ClaudeProxyExplainer: LabelExplainer {
         var schemaVersion: Int
         var labelText: String
         var avoiding: [String]
+        /// "simplest", "simple" or "detailed".
+        var level: String
         /// True on the retry, so the proxy can remind Claude to return only JSON.
         var strict: Bool
     }
@@ -61,6 +63,7 @@ struct ClaudeProxyExplainer: LabelExplainer {
             schemaVersion: Self.schemaVersion,
             labelText: request.labelText,
             avoiding: request.avoiding,
+            level: request.level.rawValue,
             strict: strict
         )
         let encoder = JSONEncoder()

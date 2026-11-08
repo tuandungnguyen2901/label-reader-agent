@@ -11,6 +11,8 @@ struct PurchasedView: View {
     @State private var period: TotalsPeriod = .today
     @State private var undo = PurchasedUndo()
     @State private var ateItem: PurchasedItem?
+    /// Bumped on every logged serving, for a light haptic.
+    @State private var loggedCount = 0
     @AppStorage(PurchaseTracker.bodyWeightDefaultsKey) private var bodyWeightKg: Double = 0
 
     private let limits = ReferenceLimits.bundled
@@ -23,9 +25,16 @@ struct PurchasedView: View {
                 if items.isEmpty {
                     emptyState
                 } else {
-                    totalsSection(entries, now: now)
-                    additivesSection(entries, now: now)
+                    intro
+                    TodayAtAGlanceView(glance: TodayGlance.make(entries, now: now, limits: limits))
+                    LabelNumbersInfoRow()
+                    Divider()
                     itemsSection
+                    Divider()
+                    VStack(alignment: .leading, spacing: 24) {
+                        totalsSection(entries, now: now)
+                        additivesSection(entries, now: now)
+                    }
                 }
                 PurchasedFooter()
             }
@@ -40,6 +49,7 @@ struct PurchasedView: View {
         .sheet(item: $ateItem) { item in
             AteSomeSheet(item: item) { servings in logServings(item, servings) }
         }
+        .sensoryFeedback(.impact(weight: .light), trigger: loggedCount)
     }
 
     private var tracker: PurchaseTracker { PurchaseTracker(context: modelContext, limits: limits) }
@@ -48,9 +58,31 @@ struct PurchasedView: View {
         ContentUnavailableView {
             Label("Nothing bought yet", systemImage: "cart")
         } description: {
-            Text("Tap \u{201C}I bought this\u{201D} on a result.")
+            Text("Purchased keeps track of food you bought and what you ate from it, with simple daily totals. "
+                 + "Scan a label, then tap \u{201C}I bought this\u{201D} on the result.")
+        } actions: {
+            ScanALabelButton(identifier: "purchased.empty.scan")
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("purchased.empty")
+    }
+
+    private var intro: some View {
+        Text("What you bought, what you ate from it, and how today adds up. All on this phone.")
+            .font(.body)
+            .foregroundStyle(Color.mutedText)
+            .accessibilityIdentifier("purchased.intro")
+    }
+
+    private func sectionHeader(_ title: String, systemImage: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(title, systemImage: systemImage)
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(Color.mutedText)
+        }
     }
 
     // MARK: Totals
@@ -59,9 +91,8 @@ struct PurchasedView: View {
         let shown = PurchaseTotals.entries(in: period, entries, now: now, calendar: .current)
         let totals = PurchaseTotals.nutrientTotals(entries, period: period, now: now, limits: limits)
         return VStack(alignment: .leading, spacing: 16) {
-            Text("What you ate")
-                .font(.title2.bold())
-                .accessibilityAddTraits(.isHeader)
+            sectionHeader("What you ate", systemImage: "fork.knife",
+                          detail: "Totals from the servings you logged with \u{201C}I ate some\u{201D}.")
             periodPicker
             if shown.isEmpty {
                 Text(period == .today ? "Nothing logged today." : "Nothing logged this week.")
@@ -69,6 +100,7 @@ struct PurchasedView: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("purchased.total.none")
             } else {
+                CalorieTotalRow(total: PurchaseTotals.calorieTotal(entries, period: period, now: now), period: period)
                 ForEach(totals) { total in
                     NutrientTotalRow(total: total, period: period)
                 }
@@ -109,7 +141,7 @@ struct PurchasedView: View {
         if !counts.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Additives this week")
-                    .font(.title2.bold())
+                    .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
                 ForEach(counts) { count in
                     AdditiveCountRow(count: count, bodyWeightKg: bodyWeightKg)
@@ -125,9 +157,8 @@ struct PurchasedView: View {
 
     private var itemsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("What you bought")
-                .font(.title2.bold())
-                .accessibilityAddTraits(.isHeader)
+            sectionHeader("What you bought", systemImage: "cart",
+                          detail: "Tap an item to fix its label numbers or packages.")
             ForEach(items) { item in
                 PurchasedItemCard(item: item, ate: { ateItem = item })
             }
@@ -136,6 +167,7 @@ struct PurchasedView: View {
 
     private func logServings(_ item: PurchasedItem, _ servings: Double) {
         guard let log = try? tracker.logServings(item, servings: servings) else { return }
+        loggedCount += 1
         let tracker = tracker
         undo.offer("Logged \(AmountFormat.servings(servings)) of \(item.name).") {
             try? tracker.deleteLog(log)
@@ -144,6 +176,52 @@ struct PurchasedView: View {
 }
 
 // MARK: - Rows
+
+/// Calories for the period, with a friendly line instead of a warning.
+struct CalorieTotalRow: View {
+    let total: CalorieTotal
+    let period: TotalsPeriod
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Calories")
+                    .font(.headline)
+                if total.hasData {
+                    Text("\(AmountFormat.number(total.amount.rounded())) of about \(AmountFormat.number(total.reference))")
+                        .font(.body)
+                    AmountBar(fraction: total.fraction)
+                    Label(encouragement, systemImage: total.fraction > 1 ? "sun.max" : "leaf")
+                        .font(.subheadline)
+                } else {
+                    Text("No calories on the labels yet")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                if total.hasData, total.servingsUnknown > 0 {
+                    Text("\(AmountFormat.servings(total.servingsUnknown)) had no number, so not counted.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("purchased.total.calories")
+            SourceLine(text: period == .week ? "FDA: 2,000 calories a day for general advice, times 7 days"
+                                             : "FDA: 2,000 calories a day for general advice; your needs may differ",
+                       url: CalorieGuide.sourceURL)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var encouragement: String {
+        let left = total.reference - total.amount
+        if left <= 0 { return "Past a typical \(period == .today ? "day" : "week"). That's okay, it evens out." }
+        if total.fraction < 0.5 { return "Plenty of room: about \(AmountFormat.number(left.rounded())) left." }
+        return "On track: about \(AmountFormat.number(left.rounded())) left."
+    }
+}
 
 /// One nutrient: plain numbers, a simple bar, and the source. Not a score.
 struct NutrientTotalRow: View {

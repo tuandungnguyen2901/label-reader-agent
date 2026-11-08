@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The words Read aloud speaks: headline, summary, verdict, allergens, then each card briefly.
 enum ReadAloudScript {
-    static func text(for analysis: LabelAnalysis) -> String {
+    static func text(for analysis: LabelAnalysis, isSample: Bool = false) -> String {
         var lines: [String] = []
+        if isSample { lines.append(sampleNotice) }
         lines.append(sentence(analysis.headline))
         lines.append(sentence(analysis.summary))
         lines.append("Verdict: \(analysis.verdict.title).")
@@ -19,6 +20,9 @@ enum ReadAloudScript {
         }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
+
+    /// Spoken first for a built-in sample answer, so it's never mistaken for a real check.
+    static let sampleNotice = "Sample answer, not from the label checker."
 
     /// Brief: name, descriptor, what it does, Need it? when No, and the flag note when flagged.
     static func card(_ ingredient: Ingredient) -> String {
@@ -53,12 +57,12 @@ final class ReadAloudModel {
     }
 
     /// Tap once to read, tap again to stop.
-    func toggle(_ analysis: LabelAnalysis) {
-        if isSpeaking { stop() } else { start(analysis) }
+    func toggle(_ analysis: LabelAnalysis, isSample: Bool = false) {
+        if isSpeaking { stop() } else { start(analysis, isSample: isSample) }
     }
 
-    func start(_ analysis: LabelAnalysis) {
-        let text = ReadAloudScript.text(for: analysis)
+    func start(_ analysis: LabelAnalysis, isSample: Bool = false) {
+        let text = ReadAloudScript.text(for: analysis, isSample: isSample)
         guard !text.isEmpty else { return }
         // Bump first, so a "finished" the stop below delivers (now or later) belongs to an old generation.
         generation += 1
@@ -79,26 +83,21 @@ final class ReadAloudModel {
     }
 }
 
-/// "Read aloud" / "Stop" button for the result screen. Stops when the screen goes away.
+/// "Read aloud" / "Stop" button for the result screen's action bar. Stops when the screen goes away.
 struct ReadAloudButton: View {
     let analysis: LabelAnalysis
+    var isSample: Bool = false
+    /// Icon over a short word (the pinned bar) or icon beside the word (stacked at accessibility sizes).
+    var stacked: Bool = false
     @State private var model = ReadAloudModel(synthesizer: SpeechSynthesizerFactory.make())
 
     var body: some View {
         Button {
-            model.toggle(analysis)
+            model.toggle(analysis, isSample: isSample)
         } label: {
-            Label(model.isSpeaking ? "Stop" : "Read aloud",
-                  systemImage: model.isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
-                .font(.headline)
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .frame(minWidth: 50, minHeight: 50)
-                .background(Color(.secondarySystemBackground), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(.separator), lineWidth: 1))
-                .contentShape(Capsule())
+            ResultActionLabel(title: model.isSpeaking ? "Stop" : "Read aloud",
+                              systemImage: model.isSpeaking ? "stop.fill" : "speaker.wave.2.fill",
+                              stacked: stacked, isActive: model.isSpeaking)
         }
         .buttonStyle(.plain)
         // No animation on the swap, so it's calm with or without Reduce Motion.

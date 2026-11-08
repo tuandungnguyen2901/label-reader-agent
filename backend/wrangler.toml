@@ -4,8 +4,20 @@ compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-# Model used for explanations. The app waits 30 s, so keep latency in mind if you change it.
+# Which model writes the explanations. The app waits 30 s, so keep latency in mind if you change it.
+LLM_PROVIDER = "gemini"            # or "claude" (needs ANTHROPIC_API_KEY)
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 CLAUDE_MODEL = "claude-opus-5-5"
+# Secrets (never here): wrangler secret put GEMINI_API_KEY   (local dev: backend/.dev.vars)
+
+# Cost cache: whole answers and per-ingredient cards. Create once with
+#   npx wrangler d1 create label-reader-cache   -> paste the id below
+#   npx wrangler d1 migrations apply label-reader-cache --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "label-reader-cache"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
 
 # Per-IP rate limit (Workers Rate Limiting). The proxy has no client auth, so keep this on.
 [[ratelimits]]

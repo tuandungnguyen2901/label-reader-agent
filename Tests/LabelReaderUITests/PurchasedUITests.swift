@@ -19,7 +19,7 @@ final class PurchasedUITests: XCTestCase {
 
         // Type a label (no paste prompt) and explain it.
         app.tabBars.buttons["Scan"].tap()
-        let editor = app.textViews["scan.labelText"]
+        let editor = app.scanTextEditor()
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("Nutrition: servings per pack 4, sodium 200 mg. Ingredients: water, salt, aspartame")
