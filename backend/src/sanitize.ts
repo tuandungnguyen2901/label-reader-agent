@@ -175,7 +175,7 @@ const NOT_A_NAME =
  */
 export function cleanProductName(value: unknown, headline = ""): string {
   let name = oneLine(str(value))
-    .replace(/[®™©℠]/g, "")
+    .replace(/[™©℠]/g, "")
     .replace(/\s+/g, " ")
     .replace(/^["'“‘\s]+|["'”’\s.,;:!|*-]+$/g, "")
     .trim();
