@@ -72,6 +72,127 @@ final class OCRTextCleanerTests: XCTestCase {
         XCTAssertEqual(text, "Ingredients: oats.\nMade in a facility that also processes tree nuts.")
     }
 
+    func testAllergenStatementEndsAtItsSentenceEnd() {
+        let text = ingredients([
+            "Ingredients: corn, salt.",
+            "CONTAINS MILK INGREDIENTS. FRITO-LAY, INC. PLANO, TX 75024-4099",
+        ])
+        XCTAssertEqual(text, "Ingredients: corn, salt.\nCONTAINS MILK INGREDIENTS.")
+    }
+
+    func testAllergenStatementWithoutPeriodEndsAfterIngredientsOrAtAStopPhrase() {
+        XCTAssertEqual(ingredients(["Ingredients: corn.", "CONTAINS MILK INGREDIENTS FRITO-LAY, INC. PLANO, TX"]),
+                       "Ingredients: corn.\nCONTAINS MILK INGREDIENTS")
+        XCTAssertEqual(ingredients(["Ingredients: cream.", "CONTAINS: MILK, EGG Rainforest Alliance Certified"]),
+                       "Ingredients: cream.\nCONTAINS: MILK, EGG")
+    }
+
+    func testTextAfterTheLastStatementIsDropped() {
+        XCTAssertEqual(ingredients(["Ingredients: oats.", "MAY CONTAIN WHEAT.", "WHOLE FOODS Old-Fashioned ROLLED OATS"]),
+                       "Ingredients: oats.\nMAY CONTAIN WHEAT.")
+    }
+
+    func testContainsInsideBracketsStaysInTheList() {
+        XCTAssertEqual(ingredients(["Ingredients: vegetable oil (contains: canola or sunflower), salt."]),
+                       "Ingredients: vegetable oil (contains: canola or sunflower), salt.")
+    }
+
+    func testContainsLineIsFoundAfterAnUnclosedBracket() {
+        XCTAssertEqual(ingredients(["Ingredients: cheese (milk, salt, enzymes, water.", "CONTAINS: MILK."]),
+                       "Ingredients: cheese (milk, salt, enzymes, water.\nCONTAINS: MILK.")
+    }
+
+    // MARK: - Stop phrases
+
+    func testStopsAtCompanyContactCertificationAndClaims() {
+        let cases: [(String, String)] = [
+            ("Ingredients: chili, salt. *PROCESSING AID DIST. & SOLD EXCLUSIVELY BY: TRADER JOE'S",
+             "Ingredients: chili, salt. *PROCESSING AID"),
+            ("Ingredients: corn, salt. CONTAINS MILK. Dist. & Sold Exclusively By: Trader Joe's SKU# 53371 GLUTEN FREE",
+             "Ingredients: corn, salt.\nCONTAINS MILK."),
+            ("Ingredients: corn, stevia leaf extract. FRITO-LAY, INC. PLANO, TX", "Ingredients: corn, stevia leaf extract."),
+            ("Ingredients: corn, salt smartlabel® scan here", "Ingredients: corn, salt"),
+            ("Ingredients: corn, salt Questions or comments? 1-800-352-4477", "Ingredients: corn, salt"),
+            ("Ingredients: corn, salt 1-800-352-4477", "Ingredients: corn, salt"),
+            ("Ingredients: cream, sugar. Find out more at ra.org.", "Ingredients: cream, sugar."),
+            ("Ingredients: oats, honey © 2019 Quaker", "Ingredients: oats, honey"),
+            ("Ingredients: oats. Best if used by date on package", "Ingredients: oats."),
+            ("Ingredients: water, salt DO NOT PURCHASE IF SAFETY BUTTON IS UP", "Ingredients: water, salt"),
+            ("Ingredients: corn, soy. BIOENGINEERED FOOD INGREDIENTS", "Ingredients: corn, soy."),
+            ("Ingredients: corn, soy. Partially produced with genetic engineering.", "Ingredients: corn, soy."),
+            ("Ingredients: oats. SERVING SUGGESTION. Recreate the pic", "Ingredients: oats."),
+            ("Ingredients: oats. Good Source of Fiber & Iron", "Ingredients: oats."),
+            ("Ingredients: oats. HEART HEALTHY Diets rich in whole grain", "Ingredients: oats."),
+            ("Ingredients: ice cream. KEEP FROZEN.", "Ingredients: ice cream."),
+            ("Ingredients: creatine. Warnings: do not exceed the recommended dose", "Ingredients: creatine."),
+            ("Ingredients: corn, salt. www.example.com", "Ingredients: corn, salt."),
+        ]
+        for (line, expected) in cases {
+            XCTAssertEqual(ingredients([line]), expected, line)
+        }
+    }
+
+    func testStopPhrasesDoNotCutRealIngredients() {
+        let list = "Ingredients: zinc oxide, cocoa processed with alkali, sodium phosphate, gluten-free oats, "
+            + "certified organic cane sugar, fair trade cocoa, packed in water, natural flavor."
+        XCTAssertEqual(ingredients([list]), list)
+    }
+
+    // MARK: - Truncated header and copies
+
+    func testTruncatedHeaderAtThePhotoEdge() {
+        XCTAssertEqual(ingredients(["DAILY INTAKE OF 3 G OF CREATINE GREDIENTS: CREA MONOHYDRATE."]),
+                       "Ingredients: CREA MONOHYDRATE.")
+        XCTAssertEqual(ingredients(["NGREDIENTS", "oats, salt"]), "Ingredients: oats, salt")
+    }
+
+    func testListReadTwiceInOnePhotoKeepsTheBestCopy() {
+        let cleaned = OCRTextCleaner.clean(lines: [
+            "Ingredients: CREAM, 590 Per serving Per Container ALMONDS, COCOA PROCESE I CORN STARCH, SAFE ONE 0. B",
+            "TARTAR, SALT, PECTIN, NATAL Calories",
+            "CONTAINS: MILX, ALMOND AND ET",
+            "Ingredients: CREAM, SKIM MILK, SUGAR, ALMONDS, COCOA, CORN STARCH, CREAM OF TARTAR, SALT, PECTIN.",
+            "CONTAINS: MILK, ALMOND AND EGG INGREDIENTS.",
+        ])
+        XCTAssertEqual(cleaned.ingredientText, """
+            Ingredients: CREAM, SKIM MILK, SUGAR, ALMONDS, COCOA, CORN STARCH, CREAM OF TARTAR, SALT, PECTIN.
+            CONTAINS: MILK, ALMOND AND EGG INGREDIENTS.
+            """)
+    }
+
+    func testSecondComponentListIsNotACopy() {
+        XCTAssertEqual(ingredients(["Crust ingredients: flour, butter, salt.", "Filling ingredients: apples, cinnamon."]),
+                       "Ingredients: flour, butter, salt. Filling ingredients: apples, cinnamon.")
+    }
+
+    // MARK: - Nutrition Facts mixed into the list
+
+    func testRemovesNutritionFragmentsFromTheList() {
+        XCTAssertEqual(
+            ingredients(["Ingredients: cream, Per serving Per Container almonds, Calories 190 salt, % DV* % DV*",
+                         "sugar, Total Fat 5g 6%, Sodium 390mg, Amount/serving pectin"]),
+            "Ingredients: cream, almonds, salt, sugar, pectin")
+    }
+
+    func testKeepsPercentAndVitaminAmountsThatBelongToTheList() {
+        let list = "Ingredients: corn, and less than 2% of salt, contains 2% or less of: whey, "
+            + "vitamin A palmitate (1,000 IU), Red 40, sodium phosphate, milk protein isolate."
+        XCTAssertEqual(ingredients([list]), list)
+    }
+
+    func testNutritionRowsAreKeptAsDataNotInTheIngredientText() {
+        let cleaned = OCRTextCleaner.clean(lines: ["Ingredients: oats.", "Nutrition Facts", "Calories 190", "Sodium 140mg"])
+        XCTAssertEqual(cleaned.ingredientText, "Ingredients: oats.")
+        XCTAssertEqual(cleaned.nutritionRows.map(\.line), ["Calories 190", "Sodium 140mg"])
+    }
+
+    func testListEndsTellsWhetherTheListMayCarryOn() {
+        XCTAssertFalse(OCRTextCleaner.clean(lines: ["Ingredients: oats, sugar,"]).listEnds)
+        XCTAssertTrue(OCRTextCleaner.clean(lines: ["Ingredients: oats, sugar."]).listEnds)
+        XCTAssertTrue(OCRTextCleaner.clean(lines: ["Ingredients: oats", "Contains: wheat"]).listEnds)
+        XCTAssertTrue(OCRTextCleaner.clean(lines: ["Ingredients: oats", "Distributed by Acme"]).listEnds)
+    }
+
     // MARK: - Joining and punctuation
 
     func testRejoinsWordSplitAcrossLinesKeepingHyphen() {

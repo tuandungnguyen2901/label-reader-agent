@@ -234,7 +234,7 @@ struct NutrientTotalRow: View {
                 Text(total.nutrient.title)
                     .font(.headline)
                 if total.hasData {
-                    Text(amountText)
+                    Text(TextWrap.keepingNumbersWithUnits(amountText))
                         .font(.body)
                     if let fraction = total.fraction {
                         AmountBar(fraction: fraction)
@@ -403,7 +403,7 @@ struct PurchasedItemCard: View {
                         Text(item.name)
                             .font(.headline)
                             .multilineTextAlignment(.leading)
-                        Text(detail)
+                        Text(TextWrap.keepingNumbersWithUnits(detail))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.leading)

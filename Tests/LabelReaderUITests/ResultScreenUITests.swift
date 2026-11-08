@@ -48,6 +48,31 @@ final class ResultScreenUITests: XCTestCase {
         XCTAssertTrue(waitFor(peanutsHeader, value: "Open"), "The jump opens the card")
         XCTAssertTrue(peanutsHeader.isHittable, "The jump scrolls to the card")
         XCTAssertTrue(peanutsHeader.label.contains("You're avoiding this"), peanutsHeader.label)
+        XCTAssertTrue(waitFor(app.buttons["result.card.3.more"], value: "Expanded"), "More shows the card is open")
+
+        // The face of each card says what it is without opening anything.
+        let dyeHeader = app.buttons["result.card.4.header"]
+        for _ in 0..<6 where !dyeHeader.isHittable { app.swipeUp() }
+        XCTAssertTrue(dyeHeader.label.contains("Food dye, only for color"), dyeHeader.label)
+        XCTAssertEqual(dyeHeader.value as? String, "Closed")
+        XCTAssertFalse(app.buttons["result.card.4.askMore"].exists, "Details start folded")
+
+        // "More" opens and closes the details: a 48pt target named for the ingredient.
+        let dyeMore = app.buttons["result.card.4.more"]
+        for _ in 0..<4 where !dyeMore.isHittable { app.swipeUp() }
+        XCTAssertTrue(dyeMore.isHittable)
+        XCTAssertEqual(dyeMore.label, "More about red 40")
+        XCTAssertEqual(dyeMore.value as? String, "Collapsed")
+        XCTAssertGreaterThanOrEqual(dyeMore.frame.height, 43.5)
+        XCTAssertGreaterThanOrEqual(dyeMore.frame.width, 43.5)
+        dyeMore.tap()
+        XCTAssertTrue(waitFor(dyeMore, value: "Expanded"))
+        XCTAssertTrue(waitFor(dyeHeader, value: "Open"))
+        XCTAssertTrue(app.buttons["result.card.4.askMore"].waitForExistence(timeout: 5), "Details have Ask more")
+        dyeMore.tap()
+        XCTAssertTrue(waitFor(dyeMore, value: "Collapsed"))
+        XCTAssertTrue(waitForDisappearance(of: app.buttons["result.card.4.askMore"]))
+        for _ in 0..<6 { app.swipeDown() }
 
         // Group headings are headers so the VoiceOver rotor can jump between them.
         XCTAssertTrue(app.descendants(matching: .any)["result.group.watch"].exists)

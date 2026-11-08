@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanName, clampWords, labelFingerprint, limitViolations, sanitizeAnswer, saysItsFine } from "../src/sanitize.ts";
+import { cleanName, cleanPlain, cleanProductName, clampWords, MAX_PRODUCT_NAME_CHARS, PLAIN_MAX_CHARS, labelFingerprint, limitViolations, sanitizeAnswer, saysItsFine } from "../src/sanitize.ts";
 
 const card = (n: number, extra: Record<string, unknown> = {}) => ({
-  n, name: `ing ${n}`, simpleName: "Thing", descriptor: "a thing", whatItDoes: "Does a thing.",
+  n, name: `ing ${n}`, simpleName: "Thing", plain: "Holds the snack together", descriptor: "a thing", whatItDoes: "Does a thing.",
   inYourBody: "Nothing you'll notice.", need: "need", needItWhy: "Holds it together.", flag: "ok", flagNote: null,
   ...extra,
 });
@@ -166,4 +166,85 @@ test("fingerprint: same ingredients but different printed calories don't share a
   const c = labelFingerprint("INGREDIENTS: OATS, SUGAR.  calories: 190", names);
   assert.notEqual(a, b);
   assert.equal(a, c);
+});
+
+test("productName: trimmed, marks stripped, ALL CAPS title-cased, missing is empty", () => {
+  assert.equal(cleanProductName("  Doritos® Nacho Cheese™  "), "Doritos Nacho Cheese");
+  assert.equal(cleanProductName('"Trader Joe\'s White Cheddar Corn Puffs".'), "Trader Joe's White Cheddar Corn Puffs");
+  assert.equal(cleanProductName("QUAKER SIMPLY GRANOLA"), "Quaker Simply Granola");
+  assert.equal(cleanProductName("FRITO-LAY"), "Frito-Lay");
+  assert.equal(cleanProductName("Häagen-Dazs"), "Häagen-Dazs");
+  assert.equal(cleanProductName("Prego Alfredo ©"), "Prego Alfredo");
+  for (const v of [undefined, null, 7, "", "   ", "®", "123 456"]) assert.equal(cleanProductName(v), "", String(v));
+});
+
+test("productName: sentences, verdicts, descriptions, long text and the headline are rejected", () => {
+  const bad = [
+    "Mostly corn, some to watch",
+    "Simple stuff, mostly organic rolled oats",
+    "Mostly water, a few extras",
+    "This looks like a granola bar",
+    "A crunchy corn snack. Made with cheese.",
+    "Is this healthy?",
+    "Unknown",
+    "N/A",
+    "Not shown on the label",
+    "Ingredients: corn, oil",
+    "Creatine monohydrate supplement in powder containing creatine for performance",
+    "x".repeat(MAX_PRODUCT_NAME_CHARS + 1),
+    "Oriracha sauce 1 L8 25 02)5/)g",
+  ];
+  for (const v of bad) assert.equal(cleanProductName(v), "", v);
+  assert.equal(cleanProductName("Sour fruit chews", "Sour fruit chews"), "", "same as the headline");
+  assert.equal(cleanProductName("Doritos", "Sour fruit chews"), "Doritos");
+});
+
+test("productName flows through sanitizeAnswer; non-food answers never carry one", () => {
+  const ok = sanitizeAnswer(answer({ productName: "DORITOS®" }), { count: 2 })!;
+  assert.equal(ok.answer.productName, "Doritos");
+  assert.equal(sanitizeAnswer(answer(), { count: 2 })!.answer.productName, "", "older answers have none");
+  assert.equal(sanitizeAnswer(answer({ productName: "Fruit snacks" }), { count: 2 })!.answer.productName, "");
+  const nonFood = sanitizeAnswer(answer({ isFoodLabel: false, productName: "Head & Shoulders" }), { count: 2 })!;
+  assert.equal(nonFood.answer.productName, "");
+  assert.equal(sanitizeAnswer(answer({ productName: "Mostly sugar" }), { count: 2, need: [1, 2] })!.cacheable, true,
+    "a bad name is dropped, not a reason to skip caching");
+});
+
+test("plain line: trimmed, one line, sentence case, no trailing period", () => {
+  assert.equal(cleanPlain("  \"a starch powder\n that thickens it.\"  ", "Maltodextrin"), "A starch powder that thickens it");
+  assert.equal(cleanPlain("Food dye, only for color", "Red 40"), "Food dye, only for color");
+  assert.equal(cleanPlain("The main grain; gives fiber.", "Whole grain oats"), "The main grain; gives fiber");
+});
+
+test("plain line: capped at 12 words and 80 characters, cut between words", () => {
+  const long = Array.from({ length: 15 }, (_, i) => `w${i}`).join(" ");
+  assert.equal(cleanPlain(long, "X"), "W0 " + Array.from({ length: 11 }, (_, i) => `w${i + 1}`).join(" "));
+  const wordy = "Extraordinarily concentrated sweetener manufactured industrially from fermented cornstarch residues";
+  const out = cleanPlain(wordy, "X");
+  assert.ok(out.length <= PLAIN_MAX_CHARS && out.length > 0, out);
+  assert.ok(wordy.startsWith(out));
+  assert.equal(cleanPlain("x".repeat(90), "X"), "", "one unbreakable blob is dropped");
+});
+
+test("plain line: rejected when it only repeats the name, or is empty or not text", () => {
+  assert.equal(cleanPlain("Sugar.", "Sugar"), "");
+  assert.equal(cleanPlain("RED 40", "Red 40"), "");
+  assert.equal(cleanPlain("red-40", "Red 40"), "");
+  assert.equal(cleanPlain("", "Salt"), "");
+  assert.equal(cleanPlain(undefined, "Salt"), "");
+  assert.equal(cleanPlain(42, "Salt"), "");
+  assert.equal(cleanPlain("...", "Salt"), "");
+  assert.equal(cleanPlain("Salt for taste", "Salt"), "Salt for taste", "naming it in a sentence is fine");
+});
+
+test("cards carry the cleaned plain line; a missing one becomes \"\" without breaking the card", () => {
+  const r = sanitizeAnswer(
+    answer({ cards: [card(1, { name: "Maltodextrin", plain: "a starch powder that thickens it." }), card(2, { name: "Salt", plain: "Salt" }), card(3, { plain: undefined })] }),
+    { count: 3 },
+  )!;
+  assert.deepEqual(r.answer.cards.map((c) => c.plain), ["A starch powder that thickens it", "", ""]);
+  assert.equal(r.cacheable, true, "a missing plain line alone doesn't stop the label answer from being cached");
+  assert.deepEqual(limitViolations(answer({ cards: [card(1, { plain: "ing 1" }), card(2, { plain: Array(11).fill("w").join(" ") })] })), {
+    plain: 1, plainMissing: 1,
+  });
 });

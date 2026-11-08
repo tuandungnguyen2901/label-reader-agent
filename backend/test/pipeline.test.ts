@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeExplain, cardKey } from "../src/pipeline.ts";
+import { makeExplain, cardKey, labelKey, productNameKey, withProductName } from "../src/pipeline.ts";
 import type { GenerateInput, GenerateResult } from "../src/llm.ts";
 import { geminiGenerate } from "../src/llm.ts";
 import { MemoryStore } from "../src/store.ts";
@@ -9,7 +9,7 @@ import type { ExplainRequest } from "../src/handler.ts";
 import { splitIngredients, isCacheableName, nameKey } from "../src/split.ts";
 
 const card = (name: string, simpleName = name): Card => ({
-  name, simpleName, descriptor: "d", whatItDoes: "w", inYourBody: "b", need: "need", needIt: true, needItWhy: "y", flag: "ok", flagNote: null,
+  name, simpleName, plain: "Does a job in the food", descriptor: "d", whatItDoes: "w", inYourBody: "b", need: "need", needIt: true, needItWhy: "y", flag: "ok", flagNote: null,
 });
 
 /** Fake model: writes a card for every number it's asked for, and records prompts. */
@@ -142,4 +142,96 @@ test("gemini request: key in header, JSON schema output; non-STOP is declined", 
   assert.deepEqual(await gen({ system: "s", user: "u", schema: {} }), { kind: "declined" });
   next = reply({ error: {} }, 429);
   assert.deepEqual(await gen({ system: "s", user: "u", schema: {} }), { kind: "busy" });
+});
+
+/** Fake model that names the product from the <front> block (or not at all), like the real prompt asks. */
+function namingModel() {
+  const prompts: string[] = [];
+  const generate = async ({ user }: GenerateInput): Promise<GenerateResult> => {
+    prompts.push(user);
+    const front = /<front>\n([\s\S]*?)\n<\/front>/.exec(user)?.[1] ?? "";
+    const need = /Write cards only for numbers: ([\d, ]+)\./.exec(user)?.[1].split(", ").map(Number) ?? [];
+    const names = [...user.matchAll(/^(\d+)\. (.+)$/gm)].map((m) => m[2]);
+    return {
+      kind: "ok",
+      text: JSON.stringify({
+        isFoodLabel: true, productName: front.split("\n")[0] ?? "", headline: "Corn chips", summary: "A. B.",
+        verdict: "okay", allergens: [], cards: need.map((n) => ({ n, ...card(names[n - 1], `simple ${names[n - 1]}`) })),
+        avoidMatches: [],
+      }),
+    };
+  };
+  return { generate, prompts };
+}
+
+const corn = "Ingredients: corn, vegetable oil, salt";
+
+test("productName: front text reaches the prompt and the name reaches the app", async () => {
+  const m = namingModel();
+  const explain = makeExplain({ generate: m.generate });
+  const res = await explain(req(corn, { frontText: "Doritos Nacho Cheese\nNET WT 9 OZ" }));
+  assert.match(m.prompts[0], /<front>\nDoritos Nacho Cheese\nNET WT 9 OZ\n<\/front>/);
+  assert.equal(JSON.parse((res as { json: string }).json).productName, "Doritos Nacho Cheese");
+});
+
+test("productName never poisons the shared ingredient cache: another product with the same list gets no name", async () => {
+  const store = new MemoryStore();
+  const m = namingModel();
+  const explain = makeExplain({ generate: m.generate, store, defer: (p) => void p });
+  const first = await explain(req(corn, { frontText: "Doritos Nacho Cheese", ...A }));
+  await tick();
+  assert.equal(JSON.parse((first as { json: string }).json).productName, "Doritos Nacho Cheese");
+
+  // The cached whole-label answer holds no name.
+  const lKey = await labelKey(req(corn), splitIngredients(corn));
+  assert.equal(JSON.parse(store.labels.get(lKey)!.json).productName, undefined);
+  // No card holds it either.
+  for (const { card: c } of store.candidates.values()) assert.ok(!JSON.stringify(c).includes("Doritos"));
+
+  // A store-brand chip with the same ingredients is served from cache (no model call) without Doritos' name.
+  const other = await explain(req(corn, { frontText: "Great Value Corn Chips", ...B }));
+  assert.equal(m.prompts.length, 1);
+  assert.equal(JSON.parse((other as { json: string }).json).productName, undefined);
+  const noFront = await explain(req(corn, B));
+  assert.equal(JSON.parse((noFront as { json: string }).json).productName, undefined);
+
+  // The same package read the same way gets its name back from the separate name entry.
+  const again = await explain(req(corn, { frontText: "Doritos Nacho Cheese", ...B }));
+  assert.equal(m.prompts.length, 1);
+  assert.equal(JSON.parse((again as { json: string }).json).productName, "Doritos Nacho Cheese");
+});
+
+test("productName key: same text folds the same; front text and prompt version are part of it", async () => {
+  const a = await productNameKey(req(corn, { frontText: "Doritos" }));
+  assert.equal(a, await productNameKey(req(` ${corn.toUpperCase()} `, { frontText: "DORITOS" })));
+  assert.notEqual(a, await productNameKey(req(corn, { frontText: "Tostitos" })));
+  assert.notEqual(a, await productNameKey(req(corn)));
+  assert.notEqual(a, await labelKey(req(corn)));
+});
+
+test("withProductName adds the name only when there is one, and replaces a stale one", () => {
+  const json = '{"headline":"H","ingredients":[]}';
+  assert.equal(withProductName(json, ""), json);
+  assert.equal(withProductName(json, undefined), json);
+  assert.deepEqual(JSON.parse(withProductName(json, "Doritos")), { productName: "Doritos", headline: "H", ingredients: [] });
+  assert.equal(JSON.parse(withProductName('{"productName":"Old"}', "New")).productName, "New");
+  assert.equal(withProductName("not json", "X"), "not json");
+});
+
+test("pipeline logs never include label or front text", async () => {
+  const logged: string[] = [];
+  const orig = { log: console.log, error: console.error };
+  console.log = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+  console.error = console.log;
+  try {
+    const store = new MemoryStore();
+    const explain = makeExplain({ generate: namingModel().generate, store, defer: (p) => void p });
+    await explain(req("Ingredients: SECRETCORN, salt", { frontText: "SECRETBRAND", ...A }));
+    await tick();
+    await explain(req("Ingredients: SECRETCORN, salt", { frontText: "SECRETBRAND", ...B }));
+  } finally {
+    Object.assign(console, orig);
+  }
+  assert.ok(logged.length > 0);
+  assert.ok(!logged.some((l) => /SECRET/i.test(l)), logged.join("\n"));
 });

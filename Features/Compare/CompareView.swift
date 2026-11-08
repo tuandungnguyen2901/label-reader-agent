@@ -38,9 +38,12 @@ struct CompareView: View {
 
     /// Below this width two columns get too tight, so the products stack.
     private static let sideBySideMinWidth: CGFloat = 360
+    /// At one size up, two columns only read well on the widest phones; elsewhere lines break every word or two.
+    private static let sideBySideMinWidthLargeText: CGFloat = 430
 
     private var stacked: Bool {
         dynamicTypeSize >= .xxLarge || width < Self.sideBySideMinWidth
+            || (dynamicTypeSize >= .xLarge && width < Self.sideBySideMinWidthLargeText)
     }
 
     var body: some View {
@@ -296,10 +299,14 @@ struct CompareSideCard: View {
                 Text(more)
                     .font(.subheadline)
             }
-            Label("See all ingredients", systemImage: "chevron.right")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(minHeight: 48)
+            // "See all" in a narrow column, so it never wraps to "See all / ingredients".
+            ViewThatFits(in: .horizontal) {
+                Label("See all ingredients", systemImage: "chevron.right").fixedSize()
+                Label("See all", systemImage: "chevron.right").fixedSize()
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.accentColor)
+            .frame(minHeight: 48)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -313,15 +320,20 @@ struct CompareSideCard: View {
 
     private var counts: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(countText(summary.watchCount, "to watch"), systemImage: IngredientFlag.watch.symbolName)
-            Label(countText(summary.noteCount, summary.noteCount == 1 ? "note" : "notes"),
+            Label(countLine(summary.watchCount, "to watch"), systemImage: IngredientFlag.watch.symbolName)
+            Label(countLine(summary.noteCount, summary.noteCount == 1 ? "note" : "notes"),
                   systemImage: IngredientFlag.note.symbolName)
-            Label(countText(summary.needItNoCount, "you don't need"), systemImage: "xmark")
+            Label(countLine(summary.needItNoCount, "you don't need"), systemImage: "xmark")
         }
         .font(.subheadline)
     }
 
     private func countText(_ count: Int, _ what: String) -> String { "\(count) \(what)" }
+
+    /// On screen, the number stays with its words and "don't need" stays together.
+    private func countLine(_ count: Int, _ what: String) -> String {
+        TextWrap.keepingNumbersWithUnits(countText(count, what)).replacingOccurrences(of: "don't need", with: "don't\u{00A0}need")
+    }
 
     private func isAvoided(_ allergen: String) -> Bool {
         summary.avoidedMatches.contains { $0.caseInsensitiveCompare(allergen) == .orderedSame }

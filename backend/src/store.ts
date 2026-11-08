@@ -17,6 +17,8 @@ import { isCacheableName, nameKey } from "./split.ts";
 export interface Card {
   name: string;
   simpleName: string;
+  /** One plain sentence, max 10 words: what it is and why it's there. "" on cards written before p6. */
+  plain: string;
   descriptor: string;
   whatItDoes: string;
   inYourBody: string;

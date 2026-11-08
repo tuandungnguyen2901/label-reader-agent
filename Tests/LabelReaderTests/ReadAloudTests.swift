@@ -60,9 +60,9 @@ final class ReadAloudTests: XCTestCase {
         Verdict: Caution.
         Allergens: Milk, Soy.
         3 ingredients.
-        Water. base. Carries everything else.
-        Sugar. sweetener. Adds sweetness. Need it? No. Note. Counts as added sugar.
-        Sodium nitrite. preservative. Keeps meat pink and safe. Watch. Limit processed meats.
+        Water. Base, carries everything else.
+        Sugar. Sweetener, adds sweetness. Need it? No. Note. Counts as added sugar.
+        Sodium nitrite. Preservative, keeps meat pink and safe. Watch. Limit processed meats.
         """
         XCTAssertEqual(ReadAloudScript.text(for: analysis), expected)
     }
@@ -70,12 +70,22 @@ final class ReadAloudTests: XCTestCase {
     func testScriptSkipsEmptyParts() {
         let bare = LabelAnalysis(headline: "Just water", summary: "", verdict: .good, allergens: [],
                                  ingredients: [Ingredient(position: 0, name: "Water")])
-        XCTAssertEqual(ReadAloudScript.text(for: bare), "Just water.\nVerdict: Good.\n1 ingredient.\nWater.")
+        XCTAssertEqual(ReadAloudScript.text(for: bare), "Just water.\nVerdict: Good.\n1 ingredient.\nWater. The liquid base.")
     }
 
     func testFlaggedCardWithoutNoteSaysFlagOnly() {
         let card = ReadAloudScript.card(Ingredient(position: 0, name: "Red 40", flag: .watch))
-        XCTAssertEqual(card, "Red 40. Watch.")
+        XCTAssertEqual(card, "Red 40. Food dye, only for color. Watch.")
+    }
+
+    func testCardReadsTheExplainersPlainLine() {
+        let card = ReadAloudScript.card(Ingredient(position: 0, name: "Maltodextrin", plain: "A starch powder that thickens it",
+                                                   descriptor: "starch", whatItDoes: "Thickens"))
+        XCTAssertEqual(card, "Maltodextrin. A starch powder that thickens it.")
+    }
+
+    func testCardWithNothingToAddSaysTheNameOnly() {
+        XCTAssertEqual(ReadAloudScript.card(Ingredient(position: 0, name: "Quinoa")), "Quinoa.")
     }
 
     func testSentenceKeepsExistingPunctuation() {

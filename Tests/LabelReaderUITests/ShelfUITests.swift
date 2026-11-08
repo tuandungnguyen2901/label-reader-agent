@@ -44,7 +44,9 @@ final class ShelfUITests: XCTestCase {
         app.tabBars.buttons["My Shelf"].tap()
         let row = app.buttons.matching(identifier: "shelf.row").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The result was saved")
-        XCTAssertTrue(row.label.contains("Mostly water"), row.label)
+        // Nothing on this label names the product, so it gets a dated "Unnamed product" title, never the headline.
+        XCTAssertTrue(row.label.contains("Unnamed product"), row.label)
+        XCTAssertFalse(row.label.contains("Mostly water"), row.label)
         XCTAssertTrue(row.label.contains("Scanned"), row.label)
 
         // Re-open it from storage, with the scan date.

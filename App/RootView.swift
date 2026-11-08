@@ -39,9 +39,17 @@ struct RootView: View {
             // Every result is saved to My Shelf on device. A failed save never blocks the result.
             guard scanModel.onResult == nil else { return }
             let store = ShelfStore(context: modelContext)
-            scanModel.onResult = { text, analysis in _ = try? store.autoSave(labelText: text, analysis: analysis) }
-            scanModel.onProductName = { text, name in
-                if let item = try? store.item(withLabelText: text.trimmed) { try? store.rename(item, to: name) }
+            // Once per launch: items still named with their old headline get a real title. Typed names stay.
+            _ = try? store.retitleOldDefaults()
+            let model = scanModel
+            scanModel.onResult = { text, analysis in
+                _ = try? store.autoSave(
+                    labelText: text, analysis: analysis, frontName: model.frontPhotoName, otherText: model.frontText
+                )
+            }
+            scanModel.onProductName = { text, name, typed in
+                guard let item = try? store.item(withLabelText: text.trimmed) else { return }
+                if typed { try? store.rename(item, to: name) } else { try? store.applyFrontName(item, name) }
             }
         }
         .onAppear {

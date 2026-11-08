@@ -49,6 +49,7 @@ Body (keys are sorted when encoded):
 | `avoiding` | [string] | The "I'm avoiding..." list, trimmed, blanks removed, deduplicated case-insensitively. May be `[]`. |
 | `level` | string | How plain to write: `"simplest"` (everyday words only, for a 10-year-old), `"simple"` (default), or `"detailed"` (proper terms). Missing or unknown means `"simple"`. |
 | `strict` | bool | `false` on the first try. `true` on the one retry after an unusable answer (see below). |
+| `frontText` | string | Optional. Other readable lines from the photos (front of pack, "Dist. by" lines), at most 1,500 characters. Only used to name the product; never for ingredients or the verdict. Omitted for typed text. Longer text is cut by the proxy, not rejected. |
 
 That's all of it. The app sends no prompt, no model name, and no photos.
 
@@ -68,6 +69,7 @@ JSON body is still best.
     {
       "name": "Sugar",
       "simpleName": "Sugar",
+      "plain": "Sweetens it; adds up fast",
       "descriptor": "sweetener",
       "whatItDoes": "Adds sweetness",
       "inYourBody": "Quick energy; too much adds up over the day",
@@ -82,13 +84,15 @@ JSON body is still best.
 
 | Field | Type | Rule |
 |---|---|---|
-| `headline` | string | Short title. |
+| `productName` | string | Optional. The product's printed name, brand + product ("Doritos Nacho Cheese"). Missing or `""` when the text doesn't name it. Never a description or verdict. The app uses it for the Shelf title. |
+| `headline` | string | Short verdict line, not the product's name. |
 | `summary` | string | Two sentences. |
 | `verdict` | `"good"` / `"okay"` / `"caution"` | Overall verdict. |
 | `allergens` | [string] | Allergens found on the label. |
 | `ingredients` | [object] | One per ingredient, **in label order**. |
 | `ingredients[].name` | string | Required. |
 | `ingredients[].simpleName` | string | Optional. Everyday name, 1-3 words: Red 40 → "Food dye", natural flavors → "Flavoring". If missing, the app guesses one on device. |
+| `ingredients[].plain` | string | Optional (always sent since prompt p6). One plain sentence, max 10 words (the Worker caps it at 12 words / 80 characters): what it is and why it's in the food, e.g. "A starch powder that thickens it". Never just the name; `""` when the model only repeated it. Shown on the card's face; when missing or `""`, the app composes a line from `simpleName`/`descriptor` + `whatItDoes`. |
 | `ingredients[].descriptor` | string | Short descriptor, e.g. "sweetener". |
 | `ingredients[].whatItDoes` | string | Max 10 words. |
 | `ingredients[].inYourBody` | string | Max 16 words, honest. "Nothing you'll notice" is fine. |
@@ -200,7 +204,8 @@ including optional `nutrition` (`src/schema.ts`), and the Claude call with `fall
 (`src/index.ts`). Deploy steps are in `backend/README.md`. Unit tests: `cd backend && npm test`.
 
 Point the app at it with Info.plist `LRProxyURL = https://<your-worker>.workers.dev` (or type the URL in
-Settings). Don't log `labelText`.
+Settings). Don't log `labelText` or `frontText`. The product name is never stored in the shared whole-label
+cache (two products can share an ingredient list); it's cached separately, keyed on the full label + front text.
 
 ### Test it
 

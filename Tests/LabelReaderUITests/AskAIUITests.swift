@@ -64,6 +64,7 @@ final class AskAIUITests: XCTestCase {
         let cardHeader = app.buttons["result.card.2.header"]
         XCTAssertTrue(cardHeader.waitForExistence(timeout: 5))
         XCTAssertEqual(cardHeader.value as? String, "Open")
+        XCTAssertEqual(app.buttons["result.card.2.more"].value as? String, "Expanded", "More reflects the jump")
         let cardAsk = app.buttons["result.card.2.askMore"]
         for _ in 0..<4 where !cardAsk.isHittable { app.swipeUp() }
         XCTAssertTrue(cardAsk.waitForExistence(timeout: 5))

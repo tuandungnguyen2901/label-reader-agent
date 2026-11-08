@@ -4,10 +4,12 @@
 export const ingredient = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "simpleName", "descriptor", "whatItDoes", "inYourBody", "need", "needItWhy", "flag", "flagNote"],
+  required: ["name", "simpleName", "plain", "descriptor", "whatItDoes", "inYourBody", "need", "needItWhy", "flag", "flagNote"],
   properties: {
     name: { type: "string" },
     simpleName: { type: "string" },
+    // One plain sentence, max 10 words: what it is + why it's there ("A starch powder that thickens it").
+    plain: { type: "string" },
     descriptor: { type: "string" },
     whatItDoes: { type: "string" },
     inYourBody: { type: "string" },
@@ -47,6 +49,8 @@ export const analysisSchema = {
   additionalProperties: false,
   required: ["headline", "summary", "verdict", "allergens", "ingredients"],
   properties: {
+    // Optional: the product's printed name ("Doritos Nacho Cheese"). Missing or "" when the text doesn't name it.
+    productName: { type: "string" },
     headline: { type: "string" },
     summary: { type: "string" },
     verdict: { type: "string", enum: ["good", "okay", "caution"] },
@@ -62,10 +66,13 @@ export const analysisSchema = {
 export const modelSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["isFoodLabel", "headline", "summary", "verdict", "allergens", "cards", "avoidMatches"],
+  required: ["isFoodLabel", "productName", "headline", "summary", "verdict", "allergens", "cards", "avoidMatches"],
   properties: {
     // First, so the model decides it before writing anything else. False -> no cards, nothing cached.
     isFoodLabel: { type: "boolean" },
+    // The printed brand + product name, or "" when the text doesn't name it. Never cached with the label's
+    // ingredient answer (two products can share an ingredient list); see pipeline.ts.
+    productName: { type: "string" },
     headline: { type: "string" },
     summary: { type: "string" },
     verdict: { type: "string", enum: ["good", "okay", "caution"] },

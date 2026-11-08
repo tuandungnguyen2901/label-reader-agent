@@ -57,7 +57,8 @@ struct ResultActionBar: View {
 
     private var buyButton: some View {
         Button(action: buy) {
-            ResultActionLabel(title: "I bought this", systemImage: "cart.badge.plus", stacked: stacked)
+            ResultActionLabel(title: "I bought this", systemImage: "cart.badge.plus", stacked: stacked,
+                              shortTitle: "Bought it")
         }
         .buttonStyle(.plain)
         .accessibilityLabel("I bought this")
@@ -135,6 +136,8 @@ struct ResultActionLabel: View {
     let systemImage: String
     let stacked: Bool
     var isActive: Bool = false
+    /// Used in the row when the title won't fit on one line, so it never wraps as "I bought / this".
+    var shortTitle: String? = nil
 
     var body: some View {
         Group {
@@ -150,11 +153,16 @@ struct ResultActionLabel: View {
                     Image(systemName: systemImage)
                         .font(.title3)
                         .frame(height: 24)
-                    Text(title)
-                        .font(.footnote.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.85)
+                    // The full title on one line if it fits, else the short one, else wrap as a last resort.
+                    ViewThatFits(in: .horizontal) {
+                        Text(title).fixedSize()
+                        if let shortTitle { Text(shortTitle).fixedSize() }
+                        Text(shortTitle ?? title)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity, minHeight: 56)
                 .padding(.vertical, 4)

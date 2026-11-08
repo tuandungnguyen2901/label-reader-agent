@@ -7,18 +7,38 @@ struct ExplainRequest: Equatable, Sendable {
     var avoiding: [String]
     /// How plain the wording is. Defaults to the Settings choice.
     var level: SimpleLevel
+    /// Other readable text from the photos (front of pack, company lines), only used to name the product.
+    /// Nil for typed or pasted text.
+    var frontText: String?
 
-    init(labelText: String, avoiding: [String] = [], level: SimpleLevel = .current()) {
+    /// Front text longer than this is cut at a line break.
+    static let maxFrontTextLength = 1500
+
+    init(labelText: String, avoiding: [String] = [], level: SimpleLevel = .current(), frontText: String? = nil) {
         self.labelText = labelText
         self.avoiding = avoiding
         self.level = level
+        self.frontText = frontText
     }
 
-    /// Trimmed label text, and the avoid list without blanks or duplicates.
+    /// Trimmed label text, the avoid list without blanks or duplicates, and front text trimmed and capped.
     var normalized: ExplainRequest {
         var seen = Set<String>()
         let cleanAvoid = avoiding.map(\.trimmed).filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
-        return ExplainRequest(labelText: labelText.trimmed, avoiding: cleanAvoid, level: level)
+        return ExplainRequest(
+            labelText: labelText.trimmed, avoiding: cleanAvoid, level: level, frontText: Self.capped(frontText)
+        )
+    }
+
+    /// Trimmed, at most `maxFrontTextLength` characters (cut at a line break when possible), nil when empty.
+    static func capped(_ text: String?) -> String? {
+        guard var text = text?.trimmed, !text.isEmpty else { return nil }
+        if text.count > maxFrontTextLength {
+            text = String(text.prefix(maxFrontTextLength))
+            if let cut = text.lastIndex(of: "\n") { text = String(text[..<cut]) }
+            text = text.trimmed
+        }
+        return text.isEmpty ? nil : text
     }
 }
 

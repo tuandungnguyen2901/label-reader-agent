@@ -219,3 +219,47 @@ struct ScanChipFlow: Layout {
         return rows
     }
 }
+
+/// Buttons side by side in equal widths when every title fits on one line; otherwise stacked full width.
+/// So "Choose photos" never wraps to "Choose / photos" next to a "Paste text" that fits.
+struct EqualRowOrStack: Layout {
+    var spacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        let width = proposal.width ?? (ideals.map(\.width).reduce(0, +) + gaps(subviews))
+        if let column = rowWidth(ideals: ideals, width: width, subviews: subviews) {
+            let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }.max() ?? 0
+            return CGSize(width: width, height: height)
+        }
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + gaps(subviews))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let ideals = subviews.map { $0.sizeThatFits(.unspecified) }
+        if let column = rowWidth(ideals: ideals, width: bounds.width, subviews: subviews) {
+            let height = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }.max() ?? 0
+            for (index, subview) in subviews.enumerated() {
+                let x = bounds.minX + CGFloat(index) * (column + spacing)
+                subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: column, height: height))
+            }
+        } else {
+            var y = bounds.minY
+            for subview in subviews {
+                let height = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: ProposedViewSize(width: bounds.width, height: height))
+                y += height + spacing
+            }
+        }
+    }
+
+    private func gaps(_ subviews: Subviews) -> CGFloat { spacing * CGFloat(max(subviews.count - 1, 0)) }
+
+    /// The equal column width when every subview fits in it at its natural width, else nil (stack).
+    private func rowWidth(ideals: [CGSize], width: CGFloat, subviews: Subviews) -> CGFloat? {
+        let column = (width - gaps(subviews)) / CGFloat(max(subviews.count, 1))
+        return ideals.allSatisfy({ $0.width <= column + 0.5 }) ? column : nil
+    }
+}

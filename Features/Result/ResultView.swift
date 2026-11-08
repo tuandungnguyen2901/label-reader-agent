@@ -41,6 +41,9 @@ struct ResultView: View {
         return compareExplainer is MockExplainer && purchaseShelfItemID == nil && compareShelfSource == nil
     }
 
+    /// The product's name: the caller's, else the explainer's when it's a usable name. Nil shows the headline.
+    private var displayName: String? { productName ?? analysis.usableProductName }
+
     private var avoidedItems: [Ingredient] { AvoidCheck.avoided(analysis.ingredients, avoiding: avoiding) }
     private var avoidedIDs: Set<Int> { Set(avoidedItems.map(\.id)) }
     private var isRestOpen: Bool { restOpen ?? !ResultGrouping.restStartsCollapsed(analysis.ingredients) }
@@ -101,7 +104,7 @@ struct ResultView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(productName ?? analysis.headline)
+            Text(displayName ?? analysis.headline)
                 .font(.title.bold())
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("result.headline")
@@ -117,13 +120,13 @@ struct ResultView: View {
         let noteCount = analysis.ingredients.filter { $0.flag == .note && !avoidedIDs.contains($0.id) }.count
         return VStack(alignment: .leading, spacing: 12) {
             VerdictBadge(verdict: analysis.verdict)
-            if productName != nil, !analysis.headline.isEmpty {
-                Text(analysis.headline)
+            if displayName != nil, !analysis.headline.isEmpty {
+                Text(TextWrap.withoutOrphan(analysis.headline))
                     .font(.headline)
                     .accessibilityIdentifier("result.verdictHeadline")
             }
             if !analysis.summary.isEmpty {
-                Text(analysis.summary)
+                Text(TextWrap.withoutOrphan(TextWrap.keepingNumbersWithUnits(analysis.summary)))
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("result.summary")
@@ -252,7 +255,9 @@ struct ResultView: View {
                 .accessibilityIdentifier("result.empty")
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                columnHeader
+                // At accessibility sizes the cards stack name over plain words, so two column titles would only
+                // squeeze each other ("INGREDI- / ENT").
+                if !dynamicTypeSize.isAccessibilitySize { columnHeader }
                 switch order {
                 case .label:
                     ForEach(ResultGrouping.labelOrder(analysis.ingredients)) { card($0) }
@@ -354,7 +359,7 @@ struct SampleAnswerBanner: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sample answer — not from the label checker")
                     .font(.headline)
-                Text("This is a built-in example. Connect the label checker in Settings for a real answer.")
+                Text(TextWrap.withoutOrphan("This is a built-in example. Connect the label checker in Settings for a real answer."))
                     .font(.subheadline)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -412,6 +417,7 @@ struct WatchListRow: View {
     let ingredient: Ingredient
     let avoided: Bool
     let jump: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var detail: String? {
         if let note = ingredient.flagNote, !note.isEmpty { return note }
@@ -426,8 +432,17 @@ struct WatchListRow: View {
                     .foregroundStyle(avoided ? Color.needItRed : Color.needItAmber)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(avoided ? "\(ingredient.name) · avoiding" : ingredient.name)
-                        .font(.body.weight(.semibold))
+                    if avoided && dynamicTypeSize.isAccessibilitySize {
+                        // "sugar · avoiding" can't fit one line this big; the tag gets its own line instead.
+                        Text(ingredient.name)
+                            .font(.body.weight(.semibold))
+                        Text("Avoiding")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(Color.needItRed)
+                    } else {
+                        Text(avoided ? TextWrap.tagged(ingredient.name, "avoiding") : ingredient.name)
+                            .font(.body.weight(.semibold))
+                    }
                     if let detail {
                         Text(detail)
                             .font(.subheadline)
@@ -478,22 +493,36 @@ struct AllergenChip: View {
     let avoided: Bool
 
     var body: some View {
-        // One Text so it wraps between words at large sizes instead of breaking inside them.
-        Group {
-            if avoided {
-                Text("\(Image(systemName: "hand.raised.fill")) \(name) \(Text("· avoiding").fontWeight(.semibold))")
-            } else {
-                Text(name)
-            }
+        // On one line when it fits. When it doesn't (a narrow Compare column, large text), "avoiding" moves to its
+        // own line instead of breaking as "peanuts · / avoiding", and the capsule becomes a rounded box.
+        ViewThatFits(in: .horizontal) {
+            chip(oneLine: true)
+            chip(oneLine: false)
         }
-        .font(.subheadline)
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(avoided ? Color.red.opacity(0.2) : Color(.secondarySystemBackground), in: Capsule())
-        .overlay(Capsule().strokeBorder(avoided ? Color.red : Color(.separator), lineWidth: avoided ? 2 : 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(avoided ? "\(name). You're avoiding this." : name)
+    }
+
+    private func chip(oneLine: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: oneLine ? 100 : 14, style: .continuous)
+        return label(oneLine: oneLine)
+            .font(.subheadline)
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: oneLine, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(avoided ? Color.red.opacity(0.2) : Color(.secondarySystemBackground), in: shape)
+            .overlay(shape.strokeBorder(avoided ? Color.red : Color(.separator), lineWidth: avoided ? 2 : 1))
+    }
+
+    /// One Text so it wraps between words at large sizes instead of breaking inside them.
+    private func label(oneLine: Bool) -> Text {
+        guard avoided else { return Text(name) }
+        let hand = Text(Image(systemName: "hand.raised.fill"))
+        return oneLine
+            ? Text("\(hand)\u{00A0}\(name) \(Text("·\u{00A0}avoiding").fontWeight(.semibold))")
+            : Text("\(hand) \(name)\n\(Text("Avoiding").fontWeight(.semibold))")
     }
 }
 
@@ -511,49 +540,84 @@ struct IngredientCard: View {
     @AppStorage(SimpleLevel.defaultsKey) private var levelRaw = SimpleLevel.default.rawValue
 
     private var level: SimpleLevel { SimpleLevel(rawValue: levelRaw) ?? .default }
-    private var plain: String? { ingredient.plainWords(at: level) }
+    /// The face of the card: one plain line saying what it is and why it's there.
+    private var plain: String? { ingredient.plainLine(at: level) }
     private var tint: Color { ingredient.need.tint }
+    private var stacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    /// The proper term ("emulsifier from soy") for the curious, unless the face line already says it.
+    private var detailDescriptor: String? {
+        let descriptor = Ingredient.fragment(ingredient.descriptor)
+        guard !descriptor.isEmpty else { return nil }
+        if let plain, plain.localizedCaseInsensitiveContains(descriptor) { return nil }
+        return descriptor
+    }
+
+    private var flagNote: String? { ingredient.flag != .ok ? ingredient.flagNote : nil }
+    private var whyYouNeedIt: String { ingredient.need == .need ? ingredient.needItWhy.trimmed : "" }
+
+    /// "More" only shows when it opens something.
+    private var hasDetails: Bool {
+        detailDescriptor != nil || flagNote != nil || !ingredient.inYourBody.trimmed.isEmpty
+            || !whyYouNeedIt.isEmpty || askPrompt != nil
+    }
 
     /// Side by side normally; stacked at accessibility sizes so words never break mid-word.
     private var rowLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
+        stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            : AnyLayout(NameAndLineRow(spacing: 12))
+    }
+
+    /// "Enzyme modified egg yolks (egg yolks, salt, phospholipase)" → main name plus the bracketed part.
+    private var nameParts: (main: String, sub: String?) {
+        let name = ingredient.name.trimmed
+        guard let open = name.firstIndex(of: "("), open != name.startIndex else { return (name, nil) }
+        let main = name[..<open].trimmingCharacters(in: .whitespaces)
+        let sub = name[open...].trimmingCharacters(in: .whitespaces)
+        guard !main.isEmpty, sub.count > 2 else { return (name, nil) }
+        return (main, sub)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
+            // Tapping the face also opens the details, but the face never depends on it.
             Button(action: toggle) {
-                HStack(alignment: .center, spacing: 8) {
-                    rowLayout {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(ingredient.name)
-                                .font(.headline)
+                rowLayout {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(nameParts.main)
+                            .font(.headline)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("result.card.\(ingredient.position).title")
+                        if let sub = nameParts.sub {
+                            // "(egg yolks, salt, phospholipase)" on its own quieter line, not broken mid-bracket.
+                            Text(sub)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.leading)
-                                .accessibilityIdentifier("result.card.\(ingredient.position).title")
+                        }
+                        // One row of badges when there's room; wraps at large text sizes.
+                        FlowLayout(spacing: 6) {
                             NeedItMark(need: ingredient.need)
                                 .accessibilityIdentifier("result.card.\(ingredient.position).needIt")
-                            if avoided || ingredient.flag != .ok {
-                                // Wraps instead of pushing the card wider than the screen at large text sizes.
-                                FlowLayout(spacing: 6) {
-                                    if avoided { AvoidingBadge() }
-                                    if ingredient.flag != .ok { FlagBadge(flag: ingredient.flag) }
-                                }
-                            }
-                        }
-                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                        if let plain {
-                            Text(plain)
-                                .font(.subheadline.weight(.semibold))
-                                .multilineTextAlignment(dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
-                                .accessibilityIdentifier("result.card.\(ingredient.position).plain")
+                            if avoided { AvoidingBadge() }
+                            if ingredient.flag != .ok { FlagBadge(flag: ingredient.flag) }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(isExpanded ? 0 : -90))
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let plain {
+                            Text(TextWrap.withoutOrphan(TextWrap.keepingNumbersWithUnits(plain), minLength: 20))
+                                .font(.subheadline.weight(.medium))
+                                .multilineTextAlignment(.leading)
+                                .lineLimit(stacked ? nil : 3)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("result.card.\(ingredient.position).plain")
+                        }
+                        // Room for "More", which sits over this corner (a button can't live inside the header).
+                        if hasDetails && !stacked { Color.clear.frame(height: 32) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                 .contentShape(Rectangle())
@@ -564,25 +628,39 @@ struct IngredientCard: View {
             .accessibilityHint(isExpanded ? "Double tap to close" : "Double tap for details")
             .accessibilityFocused(focus, equals: ingredient.id)
             .accessibilityIdentifier("result.card.\(ingredient.position).header")
+            // Under the plain line, bottom right of the face. Stacked sizes give it its own row.
+            .overlay(alignment: .bottomTrailing) {
+                if hasDetails && !stacked { moreButton.offset(x: 8, y: 10) }
+            }
+
+            if hasDetails && stacked {
+                HStack {
+                    Spacer(minLength: 0)
+                    moreButton
+                }
+            }
 
             if isExpanded {
-                if level != .detailed, !ingredient.descriptor.isEmpty, ingredient.descriptor != plain {
-                    Text(ingredient.descriptor)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    if let detailDescriptor {
+                        Text(detailDescriptor)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let flagNote {
+                        Label(flagNote, systemImage: ingredient.flag.symbolName)
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityLabel("\(ingredient.flag.title): \(flagNote)")
+                    }
+                    row(title: "In your body", text: ingredient.inYourBody.trimmed)
+                    row(title: "Why you need it", text: whyYouNeedIt)
+                    if let askPrompt {
+                        AskMoreButton(topic: ingredient.name, prompt: askPrompt,
+                                      accessibilityID: "result.card.\(ingredient.position).askMore")
+                    }
                 }
-                if ingredient.flag != .ok, let note = ingredient.flagNote {
-                    Label(note, systemImage: ingredient.flag.symbolName)
-                        .font(.subheadline.weight(.semibold))
-                        .accessibilityLabel("\(ingredient.flag.title): \(note)")
-                }
-                row(title: "What it does", text: ingredient.whatItDoes)
-                row(title: "In your body", text: ingredient.inYourBody)
-                row(title: ingredient.need == .need ? "Why you need it" : "Why it's there", text: ingredient.needItWhy)
-                if let askPrompt {
-                    AskMoreButton(topic: ingredient.name, prompt: askPrompt,
-                                  accessibilityID: "result.card.\(ingredient.position).askMore")
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
             }
         }
         .padding(14)
@@ -591,6 +669,28 @@ struct IngredientCard: View {
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.7), lineWidth: 1.5))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("result.card.\(ingredient.position)")
+    }
+
+    /// Small "More ⌄" / "Less ⌃" control with a 48pt target, like the rest of the app.
+    private var moreButton: some View {
+        Button(action: toggle) {
+            HStack(spacing: 4) {
+                Text(isExpanded ? "Less" : "More")
+                Image(systemName: "chevron.down")
+                    .imageScale(.small)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .frame(minWidth: 48, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More about \(ingredient.name)")
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+        .accessibilityHint(isExpanded ? "Double tap to hide the details" : "Double tap to show the details")
+        .accessibilityIdentifier("result.card.\(ingredient.position).more")
     }
 
     private var headerAccessibilityLabel: String {
@@ -614,6 +714,37 @@ struct IngredientCard: View {
                     .font(.body)
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Name column on the left, plain line on the right. The name gets the room it needs up to 58% of the row,
+/// so short names leave more space for the line and long names aren't squeezed into a narrow column.
+struct NameAndLineRow: Layout {
+    var spacing: CGFloat = 12
+    var nameShare: CGFloat = 0.58
+
+    private func widths(_ width: CGFloat, _ subviews: Subviews) -> (CGFloat, CGFloat) {
+        guard subviews.count == 2 else { return (width, 0) }
+        let available = max(width - spacing, 0)
+        let ideal = subviews[0].sizeThatFits(.unspecified).width
+        let name = min(ideal, available * nameShare)
+        return (name, available - name)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 320
+        let (a, b) = widths(width, subviews)
+        let heights = zip(subviews, [a, b]).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+        return CGSize(width: width, height: heights.max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (a, b) = widths(bounds.width, subviews)
+        for (index, view) in subviews.enumerated() {
+            let x = index == 0 ? bounds.minX : bounds.minX + a + spacing
+            view.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                       proposal: ProposedViewSize(width: index == 0 ? a : b, height: nil))
         }
     }
 }
@@ -663,6 +794,7 @@ extension Color {
 struct CalorieCard: View {
     let nudge: CalorieGuide.Nudge
     var servingSize: String? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var tint: Color {
         switch nudge.level {
@@ -682,41 +814,59 @@ struct CalorieCard: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(spacing: 0) {
-                Text(AmountFormat.number(nudge.calories))
-                    .font(.title.bold())
-                    .monospacedDigit()
-                Text("cal")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+        // Number beside the words normally; at accessibility sizes "190 cal" sits on its own line above them,
+        // so the message isn't squeezed into a narrow column.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 6) { calories; calUnit }
+            } else {
+                VStack(spacing: 0) { calories; calUnit }
+                    .frame(minWidth: 64)
             }
-            .frame(minWidth: 64)
-            VStack(alignment: .leading, spacing: 4) {
-                Label(nudge.title, systemImage: symbol)
-                    .font(.headline)
-                    .accessibilityIdentifier("result.calories.title")
-                Text(nudge.message)
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let servingSize {
-                    Text("Serving: \(servingSize)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if let packLine = nudge.packLine {
-                    Text(packLine)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            details
         }
         .padding(14)
         .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tint.opacity(0.7), lineWidth: 1.5))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("result.calories")
+    }
+
+    private var calories: some View {
+        Text(AmountFormat.number(nudge.calories))
+            .font(.title.bold())
+            .monospacedDigit()
+    }
+
+    private var calUnit: some View {
+        Text("cal")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(nudge.title, systemImage: symbol)
+                .font(.headline)
+                .accessibilityIdentifier("result.calories.title")
+            Text(TextWrap.keepingNumbersWithUnits(nudge.message))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+            if let servingSize {
+                Text("Serving: \(TextWrap.keepingNumbersWithUnits(servingSize))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if let packLine = nudge.packLine {
+                Text(TextWrap.keepingNumbersWithUnits(packLine))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -734,7 +884,7 @@ struct ScannedTextSection: View {
                 .padding(.top, 8)
                 .accessibilityIdentifier("result.scannedText.body")
         } label: {
-            Label("What we read from the label", systemImage: "text.viewfinder")
+            Label(TextWrap.withoutOrphan("What we read from the label", minLength: 0), systemImage: "text.viewfinder")
                 .font(.headline)
                 .frame(minHeight: 48)
         }

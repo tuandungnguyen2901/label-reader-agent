@@ -46,8 +46,9 @@ struct ScanView: View {
         .navigationDestination(isPresented: resultPresented) {
             if let analysis = model.analysis {
                 ResultView(analysis: analysis, avoiding: model.avoiding, compareExplainer: model.explainer,
-                           purchaseName: SavedScan.defaultName(for: analysis),
-                           productName: model.productName,
+                           purchaseName: SavedScan.defaultName(
+                               for: analysis, labelText: model.resultLabelText ?? "", frontName: model.frontPhotoName),
+                           productName: model.resultTitle,
                            scannedText: model.resultLabelText,
                            frontPhoto: FrontPhotoNaming(
                                isReading: model.isReadingName,
@@ -83,7 +84,7 @@ struct ScanView: View {
             if let notice = model.cameraNotice {
                 cameraNoticeView(notice)
             }
-            adaptiveStack {
+            EqualRowOrStack(spacing: 12) {
                 photoButton
                 if !model.showsTextEditor {
                     showTextButton

@@ -25,7 +25,24 @@ struct MockExplainer: LabelExplainer {
         guard !names.isEmpty else { throw ExplainerError.emptyLabel }
         var result = Self.analysis(for: names, avoiding: request.avoiding)
         result.nutrition = MockNutrition.extract(from: request.labelText)
+        result.productName = Self.productName(labelText: request.labelText, frontText: request.frontText)
         return result
+    }
+
+    /// A name the way the real explainer would find one, without guessing: the brand from a "Dist./Sold by" or
+    /// "Manufactured by" line or a well-known brand printed on the package, else the first line of the front text
+    /// (front-photo lines come first) when it looks like a name. Nil when the text doesn't name it.
+    static func productName(labelText: String, frontText: String?) -> String? {
+        if let brand = ProductTitle.makerBrand(in: [labelText, frontText ?? ""].joined(separator: "\n")) { return brand }
+        guard let first = frontText?.split(separator: "\n").first else { return nil }
+        return ProductTitle.usableName(String(first), labelText: labelText, trimNoise: true)
+    }
+
+    /// The first ingredient, short enough for a headline: up to the first full stop or bracket, at most 4 words.
+    static func shortName(_ name: String) -> String {
+        let head = name.split(whereSeparator: { ".([:;".contains($0) }).first.map(String.init) ?? name
+        let words = head.split(separator: " ").prefix(4).joined(separator: " ")
+        return words.trimmed.isEmpty ? "this" : words.trimmed
     }
 
     // MARK: - Building the result
@@ -47,7 +64,7 @@ struct MockExplainer: LabelExplainer {
         let watch = ingredients.filter { $0.flag == .watch }.count
         let notes = ingredients.filter { $0.flag == .note }.count
         let verdict: Verdict = watch > 0 ? .caution : (notes > 0 ? .okay : .good)
-        let first = ingredients.first?.name ?? "this"
+        let first = shortName(ingredients.first?.name ?? "this")
         let headline: String
         switch verdict {
         case .good: headline = "Simple stuff, mostly \(first.lowercased())"
@@ -85,12 +102,24 @@ struct MockExplainer: LabelExplainer {
 
     /// Splits "Ingredients: a, b (c, d), e." into ["a", "b (c, d)", "e"]. Commas inside brackets stay put.
     static func splitIngredients(_ text: String) -> [String] {
-        var body = text.replacingOccurrences(of: "\n", with: " ")
+        var body = text
         if let range = body.range(of: "ingredients:", options: .caseInsensitive) {
             body = String(body[range.upperBound...])
         }
-        // Stop at "Contains:" allergen statements. They're not ingredients.
-        for marker in ["contains:", "may contain"] {
+        // The list ends at a line that starts an allergen statement ("PRODUCT MAY CONTAIN MILK...", "Contains
+        // milk."). The Nutrition Facts block is cut below. Blank lines can sit inside a list that wraps onto a
+        // second photo, so they don't end it.
+        let lines = body.components(separatedBy: "\n")
+        var kept: [String] = []
+        for (index, line) in lines.enumerated() {
+            let trimmed = line.trimmed
+            if index > 0, trimmed.range(of: #"^(contains\b|may contain|product may|allergens?\b|manufactured (in|on)|processed (in|on)|made (in|on) a)"#,
+                                        options: [.regularExpression, .caseInsensitive]) != nil { break }
+            kept.append(trimmed)
+        }
+        body = kept.joined(separator: " ")
+        // Stop at the Nutrition Facts block and at "Contains:" allergen statements. They're not ingredients.
+        for marker in ["nutrition facts", "contains:", "may contain"] {
             if let range = body.range(of: marker, options: .caseInsensitive) {
                 body = String(body[..<range.lowerBound])
             }
@@ -121,6 +150,8 @@ struct MockExplainer: LabelExplainer {
 enum MockFixtures {
     struct Entry {
         var keywords: [String]
+        /// The line on the card's face: what it is and why it's there, max 10 everyday words.
+        var plain: String
         var descriptor: String
         var whatItDoes: String
         var inYourBody: String
@@ -137,6 +168,7 @@ enum MockFixtures {
             Ingredient(
                 position: position,
                 name: name,
+                plain: plain,
                 descriptor: descriptor,
                 whatItDoes: whatItDoes,
                 inYourBody: inYourBody,
@@ -151,79 +183,98 @@ enum MockFixtures {
 
     /// First match wins, so more specific keywords come first.
     static let entries: [Entry] = [
-        Entry(keywords: ["peanut"], descriptor: "legume", whatItDoes: "Main flavor and protein",
+        Entry(keywords: ["peanut"], plain: "Adds nutty flavor and protein",
+              descriptor: "legume", whatItDoes: "Main flavor and protein",
               inYourBody: "Protein and healthy fats. A serious allergen for some.",
               needIt: true, needItWhy: "It's the actual food", flag: .note,
               flagNote: "Peanut allergen.", allergen: "peanuts"),
-        Entry(keywords: ["high fructose corn syrup", "corn syrup", "glucose syrup"], descriptor: "sweetener",
+        Entry(keywords: ["high fructose corn syrup", "corn syrup", "glucose syrup"], plain: "A sugar syrup; sweetens and keeps it soft",
+              descriptor: "sweetener",
               whatItDoes: "Sweetens and keeps it soft",
               inYourBody: "Quick sugar. Counts toward added sugar.",
               needIt: false, needItWhy: "Taste and texture only", flag: .note,
               flagNote: "Added sugar.", tags: ["sugar"]),
-        Entry(keywords: ["aspartame", "sucralose", "acesulfame", "saccharin"], descriptor: "sweetener",
+        Entry(keywords: ["aspartame", "sucralose", "acesulfame", "saccharin"], plain: "Sweet taste with no calories",
+              descriptor: "sweetener",
               whatItDoes: "Sweet taste, no calories",
               inYourBody: "Passes through with no calories. Nothing you'll notice.",
               needIt: false, needItWhy: "Taste only", flag: .note,
               flagNote: "Low-calorie sweetener."),
-        Entry(keywords: ["sugar", "dextrose", "sucrose", "honey"], descriptor: "sweetener",
+        Entry(keywords: ["sugar", "dextrose", "sucrose", "honey"], plain: "Added sugar, just to make it sweet",
+              descriptor: "sweetener",
               whatItDoes: "Makes it sweet",
               inYourBody: "Quick energy. Counts toward your daily added sugar.",
               needIt: false, needItWhy: "Taste only", flag: .note,
               flagNote: "Added sugar.", tags: ["sugar"]),
-        Entry(keywords: ["sodium nitrite", "nitrite"], descriptor: "preservative",
+        Entry(keywords: ["sodium nitrite", "nitrite"], plain: "Keeps cured meat pink and safe",
+              descriptor: "preservative",
               whatItDoes: "Keeps meat pink and safe",
               inYourBody: "Stops germs. Experts suggest keeping cured meat modest.",
               needIt: false, needItWhy: "Shelf life and color", flag: .watch,
               flagNote: "Cured-meat preservative."),
-        Entry(keywords: ["red 40", "yellow 5", "yellow 6", "blue 1"], descriptor: "color",
+        Entry(keywords: ["red 40", "yellow 5", "yellow 6", "blue 1"], plain: "Food dye, only for color",
+              descriptor: "color",
               whatItDoes: "Adds bright color",
               inYourBody: "Nothing you'll notice. Some kids may react.",
               needIt: false, needItWhy: "Looks only", flag: .watch,
               flagNote: "Artificial color."),
-        Entry(keywords: ["bht", "bha", "tbhq"], descriptor: "preservative",
+        Entry(keywords: ["bht", "bha", "tbhq"], plain: "Keeps the fats from going stale",
+              descriptor: "preservative",
               whatItDoes: "Keeps fats from going stale",
               inYourBody: "Nothing you'll notice at these amounts.",
               needIt: false, needItWhy: "Shelf life, not nutrition", flag: .watch,
               flagNote: "Some people prefer to avoid it."),
-        Entry(keywords: ["palm oil", "hydrogenated"], descriptor: "fat",
+        Entry(keywords: ["palm oil", "hydrogenated"], plain: "A solid fat that adds richness",
+              descriptor: "fat",
               whatItDoes: "Adds richness, stays solid",
               inYourBody: "Mostly saturated fat.",
               needIt: false, needItWhy: "Texture, not nutrition", flag: .note,
               flagNote: "High in saturated fat."),
-        Entry(keywords: ["milk", "whey", "casein", "cheese"], descriptor: "dairy",
+        Entry(keywords: ["milk", "whey", "casein", "cheese"], plain: "From milk; adds creaminess and protein",
+              descriptor: "dairy",
               whatItDoes: "Creaminess and protein",
               inYourBody: "Protein and calcium. Some people can't digest lactose.",
               needIt: true, needItWhy: "Part of the recipe", flag: .ok,
               allergen: "milk", tags: ["animal"]),
-        Entry(keywords: ["egg"], descriptor: "binder", whatItDoes: "Holds it together",
+        Entry(keywords: ["egg"], plain: "Holds it together and adds protein",
+              descriptor: "binder", whatItDoes: "Holds it together",
               inYourBody: "Protein. A common allergen.",
               needIt: true, needItWhy: "Part of the recipe", flag: .ok,
               allergen: "eggs", tags: ["animal"]),
-        Entry(keywords: ["gelatin"], descriptor: "gelling agent", whatItDoes: "Makes it chewy",
+        Entry(keywords: ["gelatin"], plain: "From animals; makes it chewy",
+              descriptor: "gelling agent", whatItDoes: "Makes it chewy",
               inYourBody: "Protein from animal parts. Nothing you'll notice.",
               needIt: false, needItWhy: "Makes it chewy", flag: .ok, need: .okay, tags: ["animal"]),
-        Entry(keywords: ["wheat"], descriptor: "grain", whatItDoes: "Gives structure",
+        Entry(keywords: ["wheat"], plain: "The base grain; gives it structure",
+              descriptor: "grain", whatItDoes: "Gives structure",
               inYourBody: "Carbs for energy. Contains gluten.",
               needIt: true, needItWhy: "It's the base", flag: .ok, allergen: "wheat"),
-        Entry(keywords: ["soy lecithin", "soy"], descriptor: "emulsifier", whatItDoes: "Keeps oil and water mixed",
+        Entry(keywords: ["soy lecithin", "soy"], plain: "From soy; keeps oil and water mixed",
+              descriptor: "emulsifier", whatItDoes: "Keeps oil and water mixed",
               inYourBody: "Tiny amount. Nothing you'll notice.",
               needIt: false, needItWhy: "Keeps it smooth", flag: .ok, need: .okay, allergen: "soy"),
-        Entry(keywords: ["sesame"], descriptor: "seed", whatItDoes: "Nutty flavor",
+        Entry(keywords: ["sesame"], plain: "Seeds that add a nutty taste",
+              descriptor: "seed", whatItDoes: "Nutty flavor",
               inYourBody: "Healthy fats. A common allergen.",
               needIt: true, needItWhy: "Part of the recipe", flag: .ok, allergen: "sesame"),
-        Entry(keywords: ["oat"], descriptor: "whole grain", whatItDoes: "Main grain, gives fiber",
+        Entry(keywords: ["oat"], plain: "The main grain; gives fiber",
+              descriptor: "whole grain", whatItDoes: "Main grain, gives fiber",
               inYourBody: "Slow energy and fiber that keeps you full.",
               needIt: true, needItWhy: "It's the actual food", flag: .ok),
-        Entry(keywords: ["salt"], descriptor: "seasoning", whatItDoes: "Adds flavor",
+        Entry(keywords: ["salt"], plain: "Brings out the flavor",
+              descriptor: "seasoning", whatItDoes: "Adds flavor",
               inYourBody: "Sodium. Fine in small amounts.",
               needIt: true, needItWhy: "Flavor and balance", flag: .ok, need: .okay),
-        Entry(keywords: ["water"], descriptor: "base", whatItDoes: "Liquid base",
+        Entry(keywords: ["water"], plain: "The liquid base",
+              descriptor: "base", whatItDoes: "Liquid base",
               inYourBody: "Just water.",
               needIt: true, needItWhy: "Part of the recipe", flag: .ok),
-        Entry(keywords: ["citric acid"], descriptor: "acid", whatItDoes: "Adds tang, keeps it fresh",
+        Entry(keywords: ["citric acid"], plain: "Adds tang and keeps it fresh",
+              descriptor: "acid", whatItDoes: "Adds tang, keeps it fresh",
               inYourBody: "Same acid as in lemons. Nothing you'll notice.",
               needIt: false, needItWhy: "Flavor and shelf life", flag: .ok, need: .okay),
-        Entry(keywords: ["natural flavor", "artificial flavor", "flavour", "flavor"], descriptor: "flavoring",
+        Entry(keywords: ["natural flavor", "artificial flavor", "flavour", "flavor"], plain: "Adds or boosts the taste",
+              descriptor: "flavoring",
               whatItDoes: "Adds or boosts taste",
               inYourBody: "Tiny amounts. Nothing you'll notice.",
               needIt: false, needItWhy: "Taste only", flag: .ok),
@@ -234,10 +285,15 @@ enum MockFixtures {
         return entries.first { entry in entry.keywords.contains { lower.contains($0) } }
     }
 
+    /// Face line for an ingredient with no fixture. No made-up specifics: the stock line for its everyday term
+    /// when the name tells us one ("Thickener" → "Makes it thicker"), else a neutral, true "Part of the recipe".
+    static let genericPlain = "Part of the recipe"
+
     static func generic(position: Int, name: String) -> Ingredient {
         Ingredient(
             position: position,
             name: name,
+            plain: SimpleTerms.plainLine(name: name) ?? genericPlain,
             descriptor: "ingredient",
             whatItDoes: "Part of the recipe",
             inYourBody: "Nothing you'll notice.",

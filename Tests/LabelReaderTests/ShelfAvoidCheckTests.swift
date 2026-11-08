@@ -57,12 +57,13 @@ final class ShelfAvoidCheckTests: XCTestCase {
         let store = ShelfStore(context: container.mainContext)
         let analysis = LabelAnalysis(
             headline: "Sesame crackers", summary: "S.", verdict: .okay, allergens: ["Sesame", "Wheat"],
-            ingredients: [Ingredient(position: 0, name: "Wheat flour"), Ingredient(position: 1, name: "Sesame seeds")]
+            ingredients: [Ingredient(position: 0, name: "Wheat flour"), Ingredient(position: 1, name: "Sesame seeds")],
+            productName: "Seedy Crackers"
         )
         let saved = try store.autoSave(labelText: "Wheat flour, sesame seeds", analysis: analysis)
 
         let avoiding = ScanViewModel.parseAvoiding("peanuts, sesame")
         let fresh = ShelfAvoidCheck.newMatches(in: try store.all().map(\.allergenEntry), previous: ["peanuts"], current: avoiding)
-        XCTAssertEqual(fresh, [ShelfAvoidMatch(id: saved.id, name: "Sesame crackers", allergens: ["Sesame"])])
+        XCTAssertEqual(fresh, [ShelfAvoidMatch(id: saved.id, name: "Seedy Crackers", allergens: ["Sesame"])])
     }
 }

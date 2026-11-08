@@ -81,16 +81,18 @@ struct TodayAtAGlanceView: View {
             Text("Today at a glance")
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            let layout = dynamicTypeSize >= .xxLarge
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-            layout {
-                ForEach(glance.tiles) { tile in
-                    tileView(tile)
+            // Three across while every tile's words fit on their lines ("Added sugar", "of 2,300 mg");
+            // stacked once they'd break, and always at the largest sizes.
+            if dynamicTypeSize >= .xxLarge {
+                VStack(alignment: .leading, spacing: 8) { tiles(fixed: false) }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 8) { tiles(fixed: true) }
+                    VStack(alignment: .leading, spacing: 8) { tiles(fixed: false) }
                 }
             }
             if glance.isEmpty {
-                Text("Nothing logged today. Tap \u{201C}I ate some\u{201D} below after you eat.")
+                Text(TextWrap.withoutOrphan("Nothing logged today. Tap \u{201C}I ate some\u{201D} below after you eat."))
                     .font(.subheadline)
                     .foregroundStyle(Color.mutedText)
                     .accessibilityIdentifier("purchased.glance.none")
@@ -100,17 +102,27 @@ struct TodayAtAGlanceView: View {
         .accessibilityIdentifier("purchased.glance")
     }
 
-    private func tileView(_ tile: TodayGlance.Tile) -> some View {
+    private func tiles(fixed: Bool) -> some View {
+        ForEach(glance.tiles) { tile in
+            tileView(tile, fixed: fixed)
+        }
+    }
+
+    /// `fixed`: each line keeps its natural width, so a row of tiles that doesn't fit is noticed and stacked.
+    private func tileView(_ tile: TodayGlance.Tile, fixed: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(tile.title)
                 .font(.subheadline.weight(.semibold))
-            Text(tile.valueText)
+                .fixedSize(horizontal: fixed, vertical: false)
+            Text(TextWrap.keepingNumbersWithUnits(tile.valueText))
                 .font(tile.amount == nil ? .subheadline : .title3.weight(.bold))
                 .foregroundStyle(tile.amount == nil ? Color.mutedText : Color.primary)
+                .fixedSize(horizontal: fixed && tile.amount != nil, vertical: false)
             if let reference = tile.referenceText {
-                Text(reference)
+                Text(TextWrap.keepingNumbersWithUnits(reference))
                     .font(.footnote)
                     .foregroundStyle(Color.mutedText)
+                    .fixedSize(horizontal: fixed, vertical: false)
             }
             if let fraction = tile.fraction {
                 AmountBar(fraction: fraction)
@@ -131,7 +143,7 @@ struct TodayAtAGlanceView: View {
 struct LabelNumbersInfoRow: View {
     var body: some View {
         Label {
-            Text("Totals only count numbers printed on labels. If a label leaves a number out, it isn't guessed.")
+            Text(TextWrap.withoutOrphan("Totals only count numbers printed on labels. If a label leaves a number out, it isn't guessed."))
         } icon: {
             Image(systemName: "info.circle")
         }

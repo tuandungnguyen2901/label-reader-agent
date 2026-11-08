@@ -29,6 +29,16 @@ simulator id, marker file names) are at the end of this prompt.
 - result: Features/Result/* (verdict first, grouping, avoid banner, sample-answer banner, action bar)
 - tabs: Features/Shelf/*, Features/Purchased/*, Features/Compare/* (empty states, rows, filters, today at a glance)
 - onboarding: Features/Onboarding/*, Features/Settings/*, small hook in App/RootView.swift / App/LabelReaderApp.swift
+- ocr: Services/OCRTextCleaner.swift, Services/TextRecognizer.swift, Features/Scan/ScanTextMerger.swift
+  (keep only ingredients, allergen lines and nutrition numbers; drop marketing/company text; best copy of duplicates)
+- naming: Models/SavedScan.swift, Models/LabelAnalysis.swift (productName), Services/ShelfStore.swift,
+  Services/ProductNameReader.swift, Services/ClaudeProxyExplainer.swift, Services/LabelExplainer.swift,
+  Services/MockExplainer.swift, backend/*, product-name parts of Features/Scan/ScanViewModel.swift
+  (every scan gets a product title, never the verdict headline or the scan text)
+- plain: IngredientCard in Features/Result/ResultView.swift, Features/Result/ReadAloud.swift, Services/SimpleTerms.swift,
+  Models/LabelAnalysis.swift (Ingredient.plain, plainLine), backend plain field (prompt p6, schema, sanitize, store)
+  (one plain line per card, "More" opens the details)
+- wrap: Models/TextWrap.swift and its callers outside IngredientCard (text should wrap naturally, no orphan words)
 - shared (anyone may need a fix here, only when the cause is a finished area): Models/*, Services/*, Tests/*
 
 # Rules

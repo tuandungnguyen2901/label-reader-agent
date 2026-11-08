@@ -34,6 +34,37 @@ export async function labelKey(r: ExplainRequest, names: string[] = []): Promise
   return sha256(`${PROMPT_VERSION}\u0000${r.level}\u0000${avoid}\u0000${label}`);
 }
 
+/**
+ * Key for the product name alone. The whole-label answer is keyed on the ingredient list, which two different
+ * products can share, so the name is never part of that cached answer. It is cached separately, keyed on the
+ * full label text plus the front text, so only the same package read the same way gets the same name.
+ */
+export async function productNameKey(r: ExplainRequest): Promise<string> {
+  return sha256(`${PROMPT_VERSION}\u0000name\u0000${normalizeLabel(r.labelText)}\u0000${normalizeLabel(r.frontText ?? "")}`);
+}
+
+/** Adds `productName` to an answer's JSON when there is one. The name goes first, like in the schema. */
+export function withProductName(json: string, productName: string | undefined): string {
+  if (!productName) return json;
+  try {
+    const { productName: _old, ...rest } = JSON.parse(json) as Record<string, unknown>;
+    return JSON.stringify({ productName, ...rest });
+  } catch {
+    return json;
+  }
+}
+
+async function cachedProductName(store: Store, key: string, now: number): Promise<string | undefined> {
+  const raw = await store.getLabel(key, now).catch(() => null);
+  if (!raw) return undefined;
+  try {
+    const name = (JSON.parse(raw) as { productName?: unknown }).productName;
+    return typeof name === "string" && name ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function cardKey(level: string, name: string): string {
   return `${PROMPT_VERSION}:${level}:${nameKey(name)}`;
 }
@@ -49,7 +80,7 @@ const fold = (s: string) =>
  */
 export function isPersonal(card: Card, avoiding: string[]): boolean {
   const text = fold(
-    [card.simpleName, card.descriptor, card.whatItDoes, card.inYourBody, card.needItWhy, card.flagNote]
+    [card.simpleName, card.plain, card.descriptor, card.whatItDoes, card.inYourBody, card.needItWhy, card.flagNote]
       .filter((f): f is string => typeof f === "string")
       .join("\n"),
   );
@@ -99,11 +130,14 @@ export function makeExplain(deps: PipelineDeps): Explain {
     let names = splitIngredients(req.labelText);
     if (names.length > MAX_SPLIT) names = []; // too long to split safely: let the model list them
     const lKey = await labelKey(req, names);
+    const nKey = await productNameKey(req);
     if (store && !req.strict) {
       const hit = await store.getLabel(lKey, t).catch(() => null);
       if (hit) {
-        console.log(JSON.stringify({ cache: "label" }));
-        return { kind: "ok", json: hit };
+        // The cached answer never holds a name; add the one cached for this exact text, if any.
+        const productName = await cachedProductName(store, nKey, t);
+        console.log(JSON.stringify({ cache: "label", name: Boolean(productName) }));
+        return { kind: "ok", json: withProductName(hit, productName) };
       }
     }
 
@@ -114,7 +148,15 @@ export function makeExplain(deps: PipelineDeps): Explain {
 
     const result = await deps.generate({
       system: SYSTEM_PROMPT,
-      user: userMessage({ labelText: req.labelText, avoiding: req.avoiding, level: req.level, names, need, strict: req.strict }),
+      user: userMessage({
+        labelText: req.labelText,
+        frontText: req.frontText,
+        avoiding: req.avoiding,
+        level: req.level,
+        names,
+        need,
+        strict: req.strict,
+      }),
       schema: modelSchema,
     });
     if (result.kind !== "ok") return result;
@@ -139,10 +181,13 @@ export function makeExplain(deps: PipelineDeps): Explain {
     } else if (names.length) {
       names.forEach((name, i) => {
         const n = i + 1;
-        const card = cached.get(keys[i]) ?? strip(byN.get(n)) ?? placeholder(name);
+        const hit = cached.get(keys[i]);
+        const card = (hit && withPlain(hit)) ?? strip(byN.get(n)) ?? placeholder(name);
         ingredients.push({ ...card });
-        if (!cacheable || cached.has(keys[i]) || !byN.has(n) || !isCacheableName(nameKey(name))) return;
+        if (!cacheable || hit || !byN.has(n) || !isCacheableName(nameKey(name))) return;
         const fresh = strip(byN.get(n))!;
+        // A card without its plain line isn't shared: the next request asks the model again instead.
+        if (!fresh.plain) return;
         if (isPersonal(fresh, req.avoiding)) {
           personal++; // still shown in this answer, just never shared
           return;
@@ -174,7 +219,9 @@ export function makeExplain(deps: PipelineDeps): Explain {
       ingredients,
     };
     if (answer.nutrition) out.nutrition = answer.nutrition;
+    // Cached without the name (shared by every product with this ingredient list); the reply gets it added.
     const json = JSON.stringify(out);
+    const reply = withProductName(json, answer.productName);
 
     if (store) {
       // Without a requester there's no way to tell two sources apart, so nothing is offered.
@@ -187,10 +234,20 @@ export function makeExplain(deps: PipelineDeps): Explain {
       } else if (personal) {
         console.log(JSON.stringify({ cache: "propose", personal }));
       }
-      if (cacheable) defer(store.putLabel(lKey, json, t, LABEL_TTL_MS));
+      if (cacheable) {
+        defer(store.putLabel(lKey, json, t, LABEL_TTL_MS));
+        if (answer.productName) {
+          defer(store.putLabel(nKey, JSON.stringify({ productName: answer.productName }), t, LABEL_TTL_MS));
+        }
+      }
     }
-    return { kind: "ok", json };
+    return { kind: "ok", json: reply };
   };
+}
+
+/** Cached rows are JSON written by earlier builds; a card without a plain line gets "" (the app composes one). */
+function withPlain(card: Card): Card {
+  return { ...card, plain: typeof card.plain === "string" ? card.plain : "" };
 }
 
 function strip(c: (Card & { n?: number }) | undefined): Card | undefined {
@@ -204,6 +261,7 @@ function placeholder(name: string): Card {
   return {
     name,
     simpleName: "",
+    plain: "",
     descriptor: "",
     whatItDoes: "",
     inYourBody: "",

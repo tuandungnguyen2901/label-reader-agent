@@ -64,6 +64,11 @@ final class ScanFlowUITests: XCTestCase {
 
         // Verdict first: the watch item is listed in the verdict block.
         XCTAssertTrue(app.buttons["result.watchItem.2"].exists, "Sodium nitrite is in Watch for")
+        // Each card's face carries its plain line, folded or not.
+        let nitriteHeader = app.buttons["result.card.2.header"]
+        XCTAssertTrue(nitriteHeader.waitForExistence(timeout: 5))
+        XCTAssertTrue(nitriteHeader.label.contains("Keeps cured meat pink and safe"), nitriteHeader.label)
+        XCTAssertEqual(nitriteHeader.value as? String, "Closed")
 
         // By importance is the default: Watch, then Note, then a folded "Everything else".
         let importance = app.buttons["result.order.importance"]

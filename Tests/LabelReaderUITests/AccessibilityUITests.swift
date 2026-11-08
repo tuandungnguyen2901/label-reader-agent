@@ -64,7 +64,14 @@ final class AccessibilityUITests: XCTestCase {
         assertTappable(importance, in: app)
         XCTAssertTrue(tapUntilSelected(importance), "Importance order selected")
         assertTappable(app.buttons["result.group.rest"], in: app)
-        assertTappable(app.buttons["result.card.1.header"], in: app)
+        let sugarHeader = app.buttons["result.card.1.header"]
+        assertTappable(sugarHeader, in: app)
+        XCTAssertTrue(sugarHeader.label.contains("Added sugar, just to make it sweet"), "Plain line on the face: \(sugarHeader.label)")
+        let sugarMore = app.buttons["result.card.1.more"]
+        assertTappable(sugarMore, in: app)
+        XCTAssertEqual(sugarMore.label, "More about sugar")
+        sugarMore.tap()
+        XCTAssertTrue(app.buttons["result.card.1.askMore"].waitForExistence(timeout: 5), "More opens the details")
         assertTappable(app.buttons["compare.open"], in: app)
 
         // My Shelf: the result was saved; re-open it and reach Rescan.

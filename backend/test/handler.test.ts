@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handle, parseBody, MAX_LABEL_CHARS, MAX_AVOID } from "../src/handler.ts";
+import { handle, parseBody, MAX_LABEL_CHARS, MAX_AVOID, MAX_FRONT_CHARS } from "../src/handler.ts";
 import type { Explain, ExplainRequest, ExplainResult } from "../src/handler.ts";
 
 const ok: ExplainResult = { kind: "ok", json: '{"headline":"Salty snack","summary":"A. B.","verdict":"okay","allergens":[],"ingredients":[]}' };
@@ -94,4 +94,40 @@ test("rate limiter blocks with 429 before calling Claude", async () => {
   assert.equal(res.status, 429);
   assert.deepEqual(keys, ["1.2.3.4"]);
   assert.equal(calls.length, 0);
+});
+
+test("frontText is optional, trimmed, capped and passed through; wrong types are ignored", async () => {
+  assert.equal((parseBody(valid) as ExplainRequest).frontText, undefined, "older apps don't send it");
+  assert.equal((parseBody({ ...valid, frontText: "   " }) as ExplainRequest).frontText, undefined);
+  assert.equal((parseBody({ ...valid, frontText: 42 }) as ExplainRequest).frontText, undefined);
+  assert.equal(
+    (parseBody({ ...valid, frontText: "  DORITOS  \n\n  Nacho   Cheese " }) as ExplainRequest).frontText,
+    "DORITOS\nNacho Cheese",
+  );
+  const long = parseBody({ ...valid, frontText: "a ".repeat(MAX_FRONT_CHARS) }) as ExplainRequest;
+  assert.ok(long.frontText!.length <= MAX_FRONT_CHARS);
+
+  const { explain, calls } = fake();
+  const res = await handle(post({ ...valid, frontText: "x".repeat(MAX_FRONT_CHARS * 2) }), explain);
+  assert.equal(res.status, 200, "a long front text is cut, not rejected");
+  assert.equal(calls[0].frontText!.length, MAX_FRONT_CHARS);
+});
+
+test("productName in the answer reaches the app unchanged", async () => {
+  const json = '{"productName":"Doritos Nacho Cheese","headline":"Salty snack","summary":"A. B.","verdict":"okay","allergens":[],"ingredients":[]}';
+  const res = await handle(post(valid), fake({ kind: "ok", json }).explain);
+  assert.equal(JSON.parse(await res.text()).productName, "Doritos Nacho Cheese");
+});
+
+test("the handler never logs label or front text", async () => {
+  const logged: string[] = [];
+  const orig = { log: console.log, error: console.error };
+  console.log = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+  console.error = console.log;
+  try {
+    await handle(post({ ...valid, labelText: "Ingredients: SECRETLABEL", frontText: "SECRETFRONT" }), fake().explain);
+  } finally {
+    Object.assign(console, orig);
+  }
+  assert.ok(!logged.some((l) => /SECRET/.test(l)));
 });

@@ -47,12 +47,19 @@ final class ScanViewModel {
     private(set) var cameraNotice: String?
 
     /// Called with the explained label text and its result each time a new result arrives (Shelf auto-save).
+    /// `frontPhotoName` and `frontText` are read at that moment to title the Shelf item.
     var onResult: ((String, LabelAnalysis) -> Void)?
-    /// Called with the explained label text and the product name read from a front photo (Shelf rename).
-    var onProductName: ((String, String) -> Void)?
+    /// Called with the explained label text, a product name, and whether the user typed it (true) or it was read
+    /// from a front photo (false). A typed name renames the Shelf item; a read one only replaces an automatic name.
+    var onProductName: ((String, String, Bool) -> Void)?
 
-    /// Product name read from a photo of the front of the package. Nil until the user takes one.
+    /// Product name read from a photo of the front of the package, or typed. Nil until the user gives one.
     private(set) var productName: String?
+    /// True when `productName` was typed rather than read from a photo.
+    private(set) var productNameIsTyped = false
+    /// Other readable lines from the photos (front of pack, company lines), sent only to name the product.
+    /// Nil for typed or pasted text.
+    private(set) var frontText: String?
     /// True while the front photo is being read.
     private(set) var isReadingName = false
     /// Shown when no name could be read from the front photo.
@@ -118,7 +125,7 @@ final class ScanViewModel {
     func analyze() -> Task<Void, Never> {
         task?.cancel()
         reviewNotice = nil
-        let request = ExplainRequest(labelText: labelText, avoiding: avoiding).normalized
+        let request = ExplainRequest(labelText: labelText, avoiding: avoiding, frontText: frontText).normalized
         guard !request.labelText.isEmpty else {
             state = .error(ExplainerError.emptyLabel.errorDescription ?? "")
             let done = Task<Void, Never> {}
@@ -146,7 +153,10 @@ final class ScanViewModel {
             if case .result(let analysis) = outcome {
                 self.resultLabelText = request.labelText
                 self.onResult?(request.labelText, analysis)
-                if let name = self.productName { self.onProductName?(request.labelText, name) }
+                // A front-photo name was already used to title the saved item; a typed one is a rename.
+                if self.productNameIsTyped, let name = self.productName {
+                    self.onProductName?(request.labelText, name, true)
+                }
             }
         }
         task = newTask
@@ -243,7 +253,8 @@ final class ScanViewModel {
             if read.count > 1,
                read.contains(where: { $0.page.lines.joined(separator: " ").lowercased().contains("ingredient") }),
                let front = read.firstIndex(where: { ScanTextMerger.looksLikeFront($0.page.lines) }),
-               let name = try? await nameReader.readName(from: read[front].image)?.trimmed, !name.isEmpty {
+               let raw = try? await nameReader.readName(from: read[front].image),
+               let name = ProductTitle.usableName(raw, trimNoise: true) {
                 frontName = name
                 read[front].page.isFront = true
             }
@@ -260,7 +271,11 @@ final class ScanViewModel {
             self.pages = pages
             self.labelText = merged.text
             self.photoFullText = merged.fullText
-            if let frontName { self.productName = frontName }
+            self.frontText = Self.frontText(pages, labelText: merged.text)
+            if let frontName {
+                self.productName = frontName
+                self.productNameIsTyped = false
+            }
             self.scanSuccessCount += 1
             if reviewPoorText, let notice = ScanTextQuality.notice(for: ScanTextQuality.problems(merged.text)) {
                 self.reviewNotice = notice
@@ -274,6 +289,11 @@ final class ScanViewModel {
         return newTask
     }
 
+    /// Every readable line that isn't in the label text (front photo first), capped, for naming the product.
+    private static func frontText(_ pages: [ScanPage], labelText: String) -> String? {
+        FrontText.make(pages: pages.map { ($0.lines, $0.isFront) }, labelText: labelText)
+    }
+
     /// Text from the pages that aren't the package front.
     private static func merge(_ pages: [ScanPage]) -> MergedScanText {
         ScanTextMerger.merge(pageLines: pages.filter { !$0.isFront }.map(\.lines))
@@ -283,16 +303,18 @@ final class ScanViewModel {
     func removePage(_ id: ScanPage.ID) {
         guard let index = pages.firstIndex(where: { $0.id == id }), !isReadingPhoto, !isLoading else { return }
         let removed = pages.remove(at: index)
-        if removed.isFront { productName = nil }
+        if removed.isFront, !productNameIsTyped { productName = nil }
         reviewNotice = nil
         if case .error = state { state = .idle }
         if pages.isEmpty {
             labelText = ""
             photoFullText = nil
+            frontText = nil
         } else {
             let merged = Self.merge(pages)
             labelText = merged.text
             photoFullText = merged.fullText
+            frontText = Self.frontText(pages, labelText: merged.text)
         }
     }
 
@@ -312,21 +334,37 @@ final class ScanViewModel {
             let name = try? await reader.readName(from: image)
             guard let self, !Task.isCancelled else { return }
             self.isReadingName = false
-            self.applyName(name)
+            self.applyName(name, typed: false)
         }
         nameTask = newTask
         return newTask
     }
 
-    /// Sets a typed or read name. Empty clears the notice and keeps the old name.
-    func applyName(_ raw: String?) {
-        guard let name = raw?.trimmed, !name.isEmpty else {
+    /// Sets a typed or read name. Empty (or, for a read name, OCR debris) shows a notice and keeps the old name.
+    /// A typed name always wins over a read one.
+    func applyName(_ raw: String?, typed: Bool = true) {
+        let name = typed ? raw?.trimmed : raw.flatMap { ProductTitle.usableName($0, trimNoise: true) }
+        guard let name, !name.isEmpty else {
             nameNotice = "Couldn't read a name. Get the brand and product name in the frame, or type it."
             return
         }
         nameNotice = nil
+        if !typed, productNameIsTyped { return }
         productName = name
-        if let text = resultLabelText { onProductName?(text, name) }
+        productNameIsTyped = typed
+        if let text = resultLabelText { onProductName?(text, name, typed) }
+    }
+
+    /// The front-photo name, when the name wasn't typed. Used to title the saved item.
+    var frontPhotoName: String? { productNameIsTyped ? nil : productName }
+
+    /// The name to show on the Result screen: a typed name, else the title chain's front-photo or answer name
+    /// (the answer's spelling wins when it fixes the photo's, "Dorites" -> "Doritos"). Nil shows the headline.
+    var resultTitle: String? {
+        if productNameIsTyped, let productName { return productName }
+        guard let analysis else { return productName }
+        let title = ProductTitle.make(frontName: productName, analysis: analysis, labelText: resultLabelText ?? labelText)
+        return title.source == .front || title.source == .answer ? title.name : nil
     }
 
     /// Photo → thumbnail and raw OCR lines, off the main actor. Throws `.noText` if nothing readable came out.
@@ -366,6 +404,7 @@ final class ScanViewModel {
         dismissResult()
         labelText = ""
         photoFullText = nil
+        frontText = nil
         pages = []
         reviewNotice = nil
         showsTextEditor = false
@@ -377,6 +416,7 @@ final class ScanViewModel {
         nameTask?.cancel()
         isReadingName = false
         productName = nil
+        productNameIsTyped = false
         nameNotice = nil
         resultLabelText = nil
     }

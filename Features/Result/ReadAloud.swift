@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The words Read aloud speaks: headline, summary, verdict, allergens, then each card briefly.
 enum ReadAloudScript {
-    static func text(for analysis: LabelAnalysis, isSample: Bool = false) -> String {
+    static func text(for analysis: LabelAnalysis, isSample: Bool = false, level: SimpleLevel = .default) -> String {
         var lines: [String] = []
         if isSample { lines.append(sampleNotice) }
         lines.append(sentence(analysis.headline))
@@ -16,7 +16,7 @@ enum ReadAloudScript {
             lines.append(ingredients.count == 1 ? "1 ingredient." : "\(ingredients.count) ingredients.")
         }
         for ingredient in ingredients {
-            lines.append(card(ingredient))
+            lines.append(card(ingredient, level: level))
         }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
@@ -24,9 +24,9 @@ enum ReadAloudScript {
     /// Spoken first for a built-in sample answer, so it's never mistaken for a real check.
     static let sampleNotice = "Sample answer, not from the label checker."
 
-    /// Brief: name, descriptor, what it does, Need it? when No, and the flag note when flagged.
-    static func card(_ ingredient: Ingredient) -> String {
-        var parts = [sentence(ingredient.name), sentence(ingredient.descriptor), sentence(ingredient.whatItDoes)]
+    /// Brief: name, the card's plain line (what it is, why it's there), Need it? when No, and the flag note.
+    static func card(_ ingredient: Ingredient, level: SimpleLevel = .default) -> String {
+        var parts = [sentence(ingredient.name), sentence(ingredient.plainLine(at: level) ?? "")]
         if !ingredient.needIt { parts.append("Need it? No.") }
         if ingredient.flag != .ok {
             let note = ingredient.flagNote.map { " \(sentence($0))" } ?? ""
@@ -62,7 +62,7 @@ final class ReadAloudModel {
     }
 
     func start(_ analysis: LabelAnalysis, isSample: Bool = false) {
-        let text = ReadAloudScript.text(for: analysis, isSample: isSample)
+        let text = ReadAloudScript.text(for: analysis, isSample: isSample, level: SimpleLevel.current())
         guard !text.isEmpty else { return }
         // Bump first, so a "finished" the stop below delivers (now or later) belongs to an old generation.
         generation += 1

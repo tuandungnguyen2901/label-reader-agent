@@ -200,7 +200,10 @@ final class ScanViewModelTests: XCTestCase {
         await task.value
         XCTAssertFalse(vm.isReadingPhoto)
         XCTAssertTrue(vm.labelText.lowercased().hasPrefix("ingredients: water, sugar"), vm.labelText)
-        XCTAssertFalse(vm.labelText.contains("Sodium"), "Nutrition Facts stay out of the ingredient text")
+        let parts = vm.labelText.components(separatedBy: "\n\nNutrition Facts\n")
+        XCTAssertEqual(parts.count, 2, "Nutrition Facts come as their own block: \(vm.labelText)")
+        XCTAssertFalse(parts[0].contains("Sodium"), "Nutrition Facts stay out of the ingredient list")
+        XCTAssertEqual(parts[1], "Sodium 5mg")
         XCTAssertTrue(vm.photoFullText?.contains("Sodium 5mg") == true)
         XCTAssertEqual(vm.analysis?.ingredients.map(\.name.localizedLowercase), ["water", "sugar", "salt"])
     }

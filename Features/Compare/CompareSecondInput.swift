@@ -24,7 +24,7 @@ struct CompareSecondInput: View {
                 Text("Compare with another product")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("First: \(first.headline)")
+                Text(TextWrap.withoutOrphan("First: \(first.headline)"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

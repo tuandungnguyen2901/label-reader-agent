@@ -4,12 +4,16 @@ import { sha256 } from "./split.ts";
 export const MAX_LABEL_CHARS = 8000;
 export const MAX_AVOID = 20;
 export const MAX_AVOID_CHARS = 60;
+/** Optional front-of-pack text, only used to name the product. Longer text is cut, not rejected. */
+export const MAX_FRONT_CHARS = 1500;
 
 export const LEVELS = ["simplest", "simple", "detailed"] as const;
 export type Level = (typeof LEVELS)[number];
 
 export interface ExplainRequest {
   labelText: string;
+  /** Other readable text from the package (front, company lines), only for the product name. Never logged. */
+  frontText?: string;
   avoiding: string[];
   level: Level;
   strict: boolean;
@@ -62,7 +66,11 @@ export function parseBody(body: unknown): ExplainRequest | string {
   }
   // Older apps don't send a level; unknown values fall back to the default rather than failing the scan.
   const level: Level = LEVELS.includes(b.level as Level) ? (b.level as Level) : "simple";
-  return { labelText, avoiding, level, strict: b.strict === true };
+  const out: ExplainRequest = { labelText, avoiding, level, strict: b.strict === true };
+  // Optional and lenient: older apps don't send it, and a wrong type is ignored rather than failing the scan.
+  const front = typeof b.frontText === "string" ? b.frontText.replace(/[^\S\n]+/g, " ").replace(/\s*\n\s*/g, "\n").trim().slice(0, MAX_FRONT_CHARS).trim() : "";
+  if (front) out.frontText = front;
+  return out;
 }
 
 export async function handle(
@@ -84,7 +92,7 @@ export async function handle(
   }
 
   const raw = await request.text();
-  if (raw.length > MAX_LABEL_CHARS * 2 + 4096) return text("Body too large", 413);
+  if (raw.length > MAX_LABEL_CHARS * 2 + MAX_FRONT_CHARS * 2 + 4096) return text("Body too large", 413);
   let body: unknown;
   try {
     body = JSON.parse(raw);

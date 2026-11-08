@@ -9,8 +9,11 @@ import SwiftData
 @Model
 final class SavedScan {
     @Attribute(.unique) var id: UUID
-    /// Product name the user can edit. Starts as the result headline.
+    /// Product name the user can edit. Starts as the `ProductTitle` chain's title, never the result headline.
     var name: String
+    /// Where `name` came from (`TitleSource` raw value). Nil for items saved before titles were tracked.
+    /// Optional so older stores open without a migration.
+    var nameSourceRaw: String?
     /// The label text that was explained.
     var labelText: String
     /// `LabelAnalysis` encoded with `LabelAnalysisDecoder.encode`.
@@ -26,6 +29,7 @@ final class SavedScan {
     init(
         id: UUID = UUID(),
         name: String,
+        nameSource: TitleSource? = nil,
         labelText: String,
         analysis: LabelAnalysis,
         scannedAt: Date = .now,
@@ -33,6 +37,7 @@ final class SavedScan {
     ) throws {
         self.id = id
         self.name = name
+        self.nameSourceRaw = nameSource?.rawValue
         self.labelText = labelText
         self.resultJSON = try LabelAnalysisDecoder.encode(analysis)
         self.scannedAt = scannedAt
@@ -63,11 +68,63 @@ final class SavedScan {
         now.timeIntervalSince(scannedAt) > Self.staleAfter
     }
 
-    /// Default product name for a new result.
-    static func defaultName(for analysis: LabelAnalysis) -> String {
-        let headline = analysis.headline.trimmed
-        if !headline.isEmpty { return headline }
-        if let first = analysis.ingredients.first?.name, !first.isEmpty { return first }
-        return "Untitled scan"
+    /// Where the name came from. Nil for older items.
+    var nameSource: TitleSource? {
+        get { nameSourceRaw.flatMap(TitleSource.init(rawValue:)) }
+        set { nameSourceRaw = newValue?.rawValue }
+    }
+
+    /// True when the name was typed by the user and must never be replaced automatically.
+    /// Older items count as typed unless their name is the old default (the headline), to be safe.
+    var hasUserName: Bool {
+        if let nameSource { return nameSource == .user }
+        return !hasOldDefaultName
+    }
+
+    /// True for items saved before titles existed, whose name is exactly the stored headline.
+    var hasOldDefaultName: Bool {
+        guard nameSource == nil, let analysis else { return false }
+        return name == analysis.headline
+    }
+
+    /// Takes `title` when the current name is automatic and the new title is at least as good
+    /// (a front-photo name isn't replaced by a brand fallback). Returns true if the name changed.
+    @discardableResult
+    func adoptTitle(_ title: ProductTitle) -> Bool {
+        guard !hasUserName, title.source != .user, !title.name.isEmpty else { return false }
+        let currentRank = hasOldDefaultName ? -1 : (nameSource?.rank ?? 0)
+        let better = title.source.rank > currentRank
+            || (title.source.rank == currentRank && title.source != .unnamed)
+        guard better, title.name != name || title.source != nameSource else { return false }
+        name = title.name
+        nameSource = title.source
+        return true
+    }
+
+    /// Retitles an item saved with the old default (its headline) once, from its stored label text and result.
+    /// Names the user typed are never touched. Returns true if the name changed.
+    @discardableResult
+    func retitleIfOldDefault() -> Bool {
+        guard nameSource == nil, let analysis else { return false }
+        if !hasOldDefaultName {
+            // An older name that isn't the headline: usually read from a front photo before the quality check
+            // existed ("Oriracha sauce 1 L8 25 02)5/)g", "Dorit&s"). Clean names stay; debris gets a real title.
+            let cleaned = ProductTitle.usableName(name, headline: analysis.headline, labelText: labelText, trimNoise: true)
+            if let cleaned {
+                guard cleaned != name else { return false }
+                name = cleaned
+                nameSource = .front
+                return true
+            }
+        }
+        let title = ProductTitle.make(frontName: nil, analysis: analysis, labelText: labelText, date: scannedAt)
+        name = title.name
+        nameSource = title.source
+        return true
+    }
+
+    /// Default product name for a result, from the `ProductTitle` chain. Never the headline.
+    static func defaultName(for analysis: LabelAnalysis, labelText: String = "", frontName: String? = nil) -> String {
+        ProductTitle.make(frontName: frontName, analysis: analysis, labelText: labelText).name
     }
 }

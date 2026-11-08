@@ -4,8 +4,9 @@ import Foundation
 ///
 /// Contract (details in docs/BACKEND.md):
 ///   POST {baseURL}/v1/explain
-///   body: { "schemaVersion": 1, "labelText": "...", "avoiding": ["..."], "level": "simple", "strict": false }
-///   200 → the analysis JSON. Code fences or extra prose are tolerated.
+///   body: { "schemaVersion": 1, "labelText": "...", "avoiding": ["..."], "level": "simple", "strict": false,
+///           "frontText": "..." (optional: other package text, only for the product name) }
+///   200 → the analysis JSON, with an optional "productName". Code fences or extra prose are tolerated.
 /// If the 200 body isn't a usable analysis, we retry once with `"strict": true`.
 struct ClaudeProxyExplainer: LabelExplainer {
     static let schemaVersion = 1
@@ -29,6 +30,9 @@ struct ClaudeProxyExplainer: LabelExplainer {
         var level: String
         /// True on the retry, so the proxy can remind Claude to return only JSON.
         var strict: Bool
+        /// Other readable package text (front of pack, "Dist. by" lines), only used to name the product.
+        /// Left out of the JSON when nil. Text only, at most 1,500 characters.
+        var frontText: String? = nil
     }
 
     var endpoint: URL { baseURL.appendingPathComponent(Self.path) }
@@ -64,7 +68,8 @@ struct ClaudeProxyExplainer: LabelExplainer {
             labelText: request.labelText,
             avoiding: request.avoiding,
             level: request.level.rawValue,
-            strict: strict
+            strict: strict,
+            frontText: request.frontText
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]

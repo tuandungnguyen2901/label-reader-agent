@@ -35,14 +35,15 @@ final class ShelfPurchasedTabsUITests: XCTestCase {
     func testShelfRowsFiltersAndCompareFromSwipe() throws {
         let app = launch()
         // Red 40 is a "watch" flag in MockExplainer → caution. Oats and salt → good.
-        explain("Ingredients: water, sugar, red 40", in: app)
+        // The brand before the list gives each a product title (never the verdict headline).
+        explain("Kraft Ingredients: water, sugar, red 40", in: app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        explain("Ingredients: oats, salt", in: app, clearFirst: true)
+        explain("Quaker Ingredients: oats, salt", in: app, clearFirst: true)
 
         app.tabBars.buttons["My Shelf"].tap()
         let rows = app.buttons.matching(identifier: "shelf.row")
         XCTAssertTrue(rows.element(boundBy: 1).waitForExistence(timeout: 10))
-        let candy = app.buttons.matching(NSPredicate(format: "identifier == 'shelf.row' AND label CONTAINS 'Mostly water'")).firstMatch
+        let candy = app.buttons.matching(NSPredicate(format: "identifier == 'shelf.row' AND label CONTAINS 'Kraft'")).firstMatch
         XCTAssertTrue(candy.label.contains("Verdict: Caution"), candy.label)
         XCTAssertTrue(candy.label.contains("flagged ingredient"), candy.label)
         XCTAssertTrue(candy.label.contains("Scanned"), candy.label)
@@ -75,7 +76,7 @@ final class ShelfPurchasedTabsUITests: XCTestCase {
 
         let answer = app.descendants(matching: .any)["compare.answer"]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
-        XCTAssertTrue(answer.label.hasPrefix("Better pick: Simple stuff, mostly oats"), answer.label)
+        XCTAssertTrue(answer.label.hasPrefix("Better pick: Quaker"), answer.label)
         XCTAssertTrue(app.buttons["compare.side.second"].label.hasPrefix("Better pick"))
         saveScreenshot("compare-from-shelf", app: app)
     }

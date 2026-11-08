@@ -305,7 +305,6 @@ struct ShelfRow: View {
     let avoided: [String]
     var summary: ShelfRowSummary? = nil
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var info: ShelfRowSummary { summary ?? ShelfRowSummary(item) }
 
@@ -321,16 +320,17 @@ struct ShelfRow: View {
                     .font(.headline)
                     .multilineTextAlignment(.leading)
             }
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
-            layout {
-                if let verdict = info.verdict {
-                    ShelfVerdictBadge(verdict: verdict)
+            // Side by side when both fit on one line; otherwise stacked, so "5 flagged ingredients" never gets
+            // squeezed into a narrow column next to the badge.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    verdictBadge(info)
+                    flaggedLine(info).fixedSize()
                 }
-                IconText(text: info.flaggedText, systemImage: info.flaggedCount == 0 ? "checkmark" : "flag.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.mutedText)
+                VStack(alignment: .leading, spacing: 6) {
+                    verdictBadge(info)
+                    flaggedLine(info)
+                }
             }
             Text("Scanned \(item.scannedAt.formatted(date: .abbreviated, time: .omitted))")
                 .font(.subheadline)
@@ -349,6 +349,20 @@ struct ShelfRow: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText(info))
+    }
+
+    @ViewBuilder
+    private func verdictBadge(_ info: ShelfRowSummary) -> some View {
+        if let verdict = info.verdict {
+            ShelfVerdictBadge(verdict: verdict)
+        }
+    }
+
+    private func flaggedLine(_ info: ShelfRowSummary) -> some View {
+        IconText(text: TextWrap.keepingNumbersWithUnits(info.flaggedText),
+                 systemImage: info.flaggedCount == 0 ? "checkmark" : "flag.fill")
+            .font(.subheadline)
+            .foregroundStyle(Color.mutedText)
     }
 
     private func accessibilityText(_ info: ShelfRowSummary) -> String {

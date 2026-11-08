@@ -102,6 +102,9 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
     var name: String
     /// Everyday name, e.g. "Food dye" for Red 40. Empty when the explainer didn't send one.
     var simpleName: String
+    /// One plain sentence, max ~10 words: what it is and why it's there ("A starch powder that thickens it").
+    /// Empty from older answers, saved scans and when the explainer only repeated the name.
+    var plain: String
     var descriptor: String
     /// What it does (max 10 words).
     var whatItDoes: String
@@ -122,6 +125,7 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
         position: Int,
         name: String,
         simpleName: String = "",
+        plain: String = "",
         descriptor: String = "",
         whatItDoes: String = "",
         inYourBody: String = "",
@@ -134,6 +138,7 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
         self.position = position
         self.name = name
         self.simpleName = simpleName
+        self.plain = plain
         self.descriptor = descriptor
         self.whatItDoes = whatItDoes
         self.inYourBody = inYourBody
@@ -144,7 +149,7 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case position, name, simpleName, descriptor, whatItDoes, inYourBody, need, needIt, needItWhy, flag, flagNote
+        case position, name, simpleName, plain, descriptor, whatItDoes, inYourBody, need, needIt, needItWhy, flag, flagNote
     }
 
     init(from decoder: Decoder) throws {
@@ -157,6 +162,7 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
         self.name = name
         position = (try? c.decode(Int.self, forKey: .position)) ?? -1
         simpleName = (try? c.decode(String.self, forKey: .simpleName))?.trimmed ?? ""
+        plain = (try? c.decode(String.self, forKey: .plain))?.trimmed ?? ""
         descriptor = (try? c.decode(String.self, forKey: .descriptor))?.trimmed ?? ""
         whatItDoes = (try? c.decode(String.self, forKey: .whatItDoes))?.trimmed ?? ""
         inYourBody = (try? c.decode(String.self, forKey: .inYourBody))?.trimmed ?? ""
@@ -181,6 +187,7 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
         try c.encode(position, forKey: .position)
         try c.encode(name, forKey: .name)
         try c.encode(simpleName, forKey: .simpleName)
+        try c.encode(plain, forKey: .plain)
         try c.encode(descriptor, forKey: .descriptor)
         try c.encode(whatItDoes, forKey: .whatItDoes)
         try c.encode(inYourBody, forKey: .inYourBody)
@@ -228,6 +235,101 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
         }
     }
 
+    /// Most words the card's face shows at Simplest.
+    static let simplestWordCap = 7
+
+    /// The one plain line on the card's face: what it is and why it's there. Never just the label name again.
+    ///
+    /// 1. The explainer's `plain` sentence.
+    /// 2. Composed on device: "<everyday name or descriptor>, <what it does>" → "Starch filler, thickens it".
+    ///    Detailed leads with the descriptor ("Emulsifier from soy, keeps oil and water mixed").
+    /// 3. A stock line for the everyday term ("Food dye, only for color").
+    /// 4. `plainWords(at:)` ("Food dye").
+    /// At Simplest the line is cut to its first clause, or to `simplestWordCap` words. Nil when nothing says more
+    /// than the name.
+    func plainLine(at level: SimpleLevel) -> String? {
+        let candidates = [
+            Self.fragment(plain),
+            composedLine(at: level),
+            SimpleTerms.plainLine(name: name, descriptor: descriptor) ?? "",
+            plainWords(at: level).map(Self.capitalizedFirst) ?? "",
+        ]
+        for candidate in candidates where !candidate.isEmpty {
+            let line = level == .simplest ? Self.shortened(candidate, maxWords: Self.simplestWordCap) : candidate
+            if !line.isEmpty, !Self.sameWords(line, name) { return line }
+        }
+        return nil
+    }
+
+    /// "<head>, <what it does>", or just what it does when there's no head worth adding. "" without `whatItDoes`.
+    func composedLine(at level: SimpleLevel) -> String {
+        let what = Self.fragment(whatItDoes)
+        guard !what.isEmpty else { return "" }
+        let everyday = everydayName
+        let hasEveryday = !Self.sameWords(everyday, name)
+        let descriptor = Self.fragment(descriptor)
+        let head: String
+        switch level {
+        case .simplest, .simple: head = hasEveryday ? everyday : descriptor
+        case .detailed: head = descriptor.isEmpty ? (hasEveryday ? everyday : "") : descriptor
+        }
+        // No head, the name again, or a head the sentence already starts with ("Thickener, thickener for...").
+        if head.isEmpty || Self.sameWords(head, name) || what.lowercased().hasPrefix(head.lowercased()) {
+            return Self.capitalizedFirst(what)
+        }
+        return Self.capitalizedFirst(head) + ", " + Self.lowercasedFirst(what)
+    }
+
+    /// Trimmed, on one line, without a trailing full stop.
+    static func fragment(_ text: String) -> String {
+        text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".").union(.whitespaces))
+    }
+
+    /// True when both say the same words, ignoring case and punctuation ("RED-40" vs "Red 40").
+    static func sameWords(_ a: String, _ b: String) -> Bool {
+        func fold(_ s: String) -> String {
+            s.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+        }
+        return fold(a) == fold(b)
+    }
+
+    /// At most `maxWords` words: the first clause when it's 2+ words and fits, else cut between words without
+    /// ending on "and", "of", "the"...
+    static func shortened(_ line: String, maxWords: Int) -> String {
+        let words = line.split(separator: " ")
+        guard words.count > maxWords else { return line }
+        if let stop = line.firstIndex(where: { ",;:—".contains($0) }) {
+            let clause = String(line[..<stop]).trimmed
+            let count = clause.split(separator: " ").count
+            if count >= 2, count <= maxWords { return clause }
+        }
+        var kept = Array(words.prefix(maxWords))
+        while kept.count > 1, let last = kept.last,
+              danglingWords.contains(last.lowercased().trimmingCharacters(in: .punctuationCharacters)) {
+            kept.removeLast()
+        }
+        return kept.joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:—-").union(.whitespaces))
+    }
+
+    private static let danglingWords: Set<String> = [
+        "a", "an", "the", "and", "or", "but", "so", "of", "to", "for", "with", "in", "on", "at", "by", "from", "as",
+        "that", "which", "than", "if", "because", "like",
+    ]
+
+    static func capitalizedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        return first.uppercased() + text.dropFirst()
+    }
+
+    /// Lowercases the first letter unless the first word is an acronym or code ("BHT", "B12").
+    static func lowercasedFirst(_ text: String) -> String {
+        guard let first = text.first else { return text }
+        let firstWord = text.prefix { !$0.isWhitespace }
+        if firstWord.dropFirst().contains(where: { $0.isUppercase || $0.isNumber }) { return text }
+        return first.lowercased() + text.dropFirst()
+    }
+
     /// Accepts `true`/`false`, `"yes"`/`"no"`, or `"true"`/`"false"`.
     private static func decodeNeedIt(_ c: KeyedDecodingContainer<CodingKeys>) -> Bool? {
         if let bool = try? c.decode(Bool.self, forKey: .needIt) { return bool }
@@ -242,6 +344,10 @@ struct Ingredient: Codable, Equatable, Hashable, Sendable, Identifiable {
 
 /// Full explanation for one label. This matches the JSON contract the proxy returns.
 struct LabelAnalysis: Codable, Equatable, Sendable {
+    /// The product's printed name from the explainer ("Doritos Nacho Cheese"). Nil when the text didn't name it,
+    /// and in results saved before the explainer sent names.
+    var productName: String?
+    /// A short verdict line ("Mostly corn, some to watch"). Not the product's name.
     var headline: String
     /// Two-sentence summary.
     var summary: String
@@ -257,8 +363,10 @@ struct LabelAnalysis: Codable, Equatable, Sendable {
         verdict: Verdict,
         allergens: [String],
         ingredients: [Ingredient],
-        nutrition: NutritionFacts? = nil
+        nutrition: NutritionFacts? = nil,
+        productName: String? = nil
     ) {
+        self.productName = productName
         self.headline = headline
         self.summary = summary
         self.verdict = verdict
@@ -268,11 +376,14 @@ struct LabelAnalysis: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case headline, summary, verdict, allergens, ingredients, nutrition
+        case productName, headline, summary, verdict, allergens, ingredients, nutrition
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        // Optional and lenient: missing (older answers and saved scans), blank or not a string is nil.
+        let name = (try? c.decodeIfPresent(String.self, forKey: .productName))?.map { ProductTitle.clean($0) }
+        productName = (name?.isEmpty ?? true) ? nil : name
         headline = (try? c.decode(String.self, forKey: .headline))?.trimmed ?? ""
         summary = (try? c.decode(String.self, forKey: .summary))?.trimmed ?? ""
         verdict = (try? c.decode(Verdict.self, forKey: .verdict)) ?? .okay
@@ -302,6 +413,11 @@ struct LabelAnalysis: Codable, Equatable, Sendable {
                 debugDescription: "Analysis has neither a headline nor ingredients"
             ))
         }
+    }
+
+    /// `productName` when it passes the title quality check (not a sentence, verdict or the headline), else nil.
+    var usableProductName: String? {
+        productName.flatMap { ProductTitle.usableName($0, headline: headline) }
     }
 
     /// Ingredients shown under the "Worth knowing" filter.

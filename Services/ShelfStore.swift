@@ -24,20 +24,35 @@ struct ShelfStore {
         return try ModelContainer(for: SavedScan.self, PurchasedItem.self, ServingLog.self, configurations: config)
     }
 
-    /// Saves a new result automatically.
+    /// Saves a new result automatically, titled by the `ProductTitle` chain: front-photo name, the answer's
+    /// product name, a maker's brand, else "Unnamed product". Never the headline or the ingredient text.
     ///
     /// If the exact same label text is already on the Shelf, that item gets the new result and date instead of
-    /// adding a duplicate (for example, explaining the same text twice, or with a new avoid list).
+    /// adding a duplicate (for example, explaining the same text twice, or with a new avoid list). Its name only
+    /// changes when it's automatic and the new title is at least as good; a typed name is never replaced.
+    ///
+    /// `otherText` is the rest of the readable package text (front of pack, company lines), when there is any.
     @discardableResult
-    func autoSave(labelText: String, analysis: LabelAnalysis, date: Date = .now) throws -> SavedScan {
+    func autoSave(
+        labelText: String,
+        analysis: LabelAnalysis,
+        date: Date = .now,
+        frontName: String? = nil,
+        otherText: String? = nil
+    ) throws -> SavedScan {
         let text = labelText.trimmed
+        let title = ProductTitle.make(
+            frontName: frontName, analysis: analysis, labelText: text, otherText: otherText, date: date
+        )
         if let existing = try item(withLabelText: text) {
             try existing.replaceResult(labelText: text, analysis: analysis, scannedAt: date)
+            existing.adoptTitle(title)
             try context.save()
             return existing
         }
         let scan = try SavedScan(
-            name: SavedScan.defaultName(for: analysis),
+            name: title.name,
+            nameSource: title.source,
             labelText: text,
             analysis: analysis,
             scannedAt: date
@@ -52,10 +67,30 @@ struct ShelfStore {
         Self.sorted(try context.fetch(FetchDescriptor<SavedScan>()))
     }
 
-    /// Updates the item the user chose to rescan. Keeps its id, name, and pin.
+    /// Updates the item the user chose to rescan. Keeps its id, pin and typed name; an automatic name is only
+    /// replaced by a title that's at least as good (for example "Unnamed product" by the answer's product name).
     func replace(_ scan: SavedScan, labelText: String, analysis: LabelAnalysis, date: Date = .now) throws {
         try scan.replaceResult(labelText: labelText.trimmed, analysis: analysis, scannedAt: date)
+        scan.adoptTitle(ProductTitle.make(frontName: nil, analysis: analysis, labelText: scan.labelText, date: date))
         try context.save()
+    }
+
+    /// A name read from a front photo after the result was saved. Ignored when the user typed a name, or when the
+    /// read name doesn't pass the quality check.
+    func applyFrontName(_ scan: SavedScan, _ name: String) throws {
+        let title = ProductTitle.make(frontName: name, analysis: scan.analysis, labelText: scan.labelText)
+        guard title.source == .front || title.source == .answer else { return }
+        if scan.adoptTitle(title) { try context.save() }
+    }
+
+    /// Once per launch: items saved with the old default name (exactly their headline) get a real title from
+    /// their stored label text and result. Typed names are never touched. Returns how many were retitled.
+    @discardableResult
+    func retitleOldDefaults() throws -> Int {
+        var changed = 0
+        for scan in try context.fetch(FetchDescriptor<SavedScan>()) where scan.retitleIfOldDefault() { changed += 1 }
+        if changed > 0 { try context.save() }
+        return changed
     }
 
     // MARK: List helpers (pure)
@@ -94,11 +129,13 @@ struct ShelfStore {
         return try context.fetch(descriptor).first
     }
 
-    /// Renames an item. A blank name is ignored, so an item always has a name.
+    /// Renames an item with a name the user typed. A blank name is ignored, so an item always has a name.
+    /// A typed name always wins: rescans and later photos never replace it.
     func rename(_ scan: SavedScan, to name: String) throws {
         let clean = name.trimmed
         guard !clean.isEmpty else { return }
         scan.name = clean
+        scan.nameSource = .user
         try context.save()
     }
 

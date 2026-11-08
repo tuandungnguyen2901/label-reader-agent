@@ -46,6 +46,34 @@ enum SimpleTerms {
         return nil
     }
 
+    /// A stock plain line per everyday term, for cards with no `plain` and no `whatItDoes` (sample answers,
+    /// older saved scans). Kept general on purpose: only what the term itself says is true.
+    private static let lines: [String: String] = [
+        "Starch filler": "A starch powder that thickens it",
+        "Added vitamin": "A vitamin or mineral added for nutrition",
+        "Flavor booster": "Makes the taste stronger",
+        "Food dye": "Food dye, only for color",
+        "No-sugar sweetener": "Sweet taste without the sugar",
+        "Sugar": "A kind of sugar; makes it sweet",
+        "Preservative": "Keeps it fresh for longer",
+        "Keeps it smooth": "Keeps the mix smooth and even",
+        "Thickener": "Makes it thicker",
+        "Rising agent": "Helps the dough rise",
+        "Sour taste": "Adds a tangy, sour taste",
+        "Flavoring": "Adds or boosts the flavor",
+        "Fat / oil": "A fat or oil; adds richness",
+        "Salt": "Salt, for flavor",
+        "Dairy": "Comes from milk",
+        "Protein": "Adds protein",
+        "Grain": "A grain or flour",
+        "Water": "The liquid base",
+    ]
+
+    /// The stock plain line for the ingredient's everyday term, or nil if nothing matched.
+    static func plainLine(name: String, descriptor: String = "") -> String? {
+        everyday(name: name, descriptor: descriptor).flatMap { lines[$0] }
+    }
+
     /// Short keywords ("msg", "bht", "oil", "gum") must be whole words, so "boiled" isn't "oil".
     private static func matches(_ keyword: String, in hay: String) -> Bool {
         guard keyword.count <= 4 else { return hay.contains(keyword) }

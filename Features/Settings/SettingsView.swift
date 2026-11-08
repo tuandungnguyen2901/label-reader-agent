@@ -42,7 +42,7 @@ struct SettingsView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(level.title).font(.headline)
-                            Text(level.summary).font(.subheadline).foregroundStyle(.secondary)
+                            Text(TextWrap.withoutOrphan(level.summary)).font(.subheadline).foregroundStyle(.secondary)
                             example(level)
                         }
                         Spacer(minLength: 0)

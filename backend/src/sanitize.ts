@@ -9,6 +9,7 @@ export const LIMITS = {
   summarySentences: 2,
   summaryWords: 45,
   simpleName: 3,
+  plain: 10,
   descriptor: 4,
   whatItDoes: 10,
   inYourBody: 16,
@@ -16,11 +17,17 @@ export const LIMITS = {
   note: 20, // flagNote and avoid-match notes: one line
 } as const;
 
+/** The plain line is shown on the card's face: a little slack over the prompt's 10 words, then a hard cap. */
+export const PLAIN_MAX_WORDS = 12;
+export const PLAIN_MAX_CHARS = 80;
+
 export type Verdict = "good" | "okay" | "caution";
 export type NumberedCard = Card & { n: number };
 
 export interface CleanAnswer {
   isFoodLabel: boolean;
+  /** Printed brand + product name, or "" when unknown or not name-like. */
+  productName: string;
   headline: string;
   summary: string;
   verdict: Verdict;
@@ -58,7 +65,7 @@ export function sanitizeAnswer(raw: unknown, opts: SanitizeOptions): SanitizeRes
   const isFoodLabel = raw.isFoodLabel !== false;
   if (!isFoodLabel) {
     return {
-      answer: { isFoodLabel, headline, summary, verdict: "okay", allergens: [], cards: [], avoidMatches: [] },
+      answer: { isFoodLabel, productName: "", headline, summary, verdict: "okay", allergens: [], cards: [], avoidMatches: [] },
       cacheable: false,
     };
   }
@@ -89,6 +96,7 @@ export function sanitizeAnswer(raw: unknown, opts: SanitizeOptions): SanitizeRes
 
   const answer: CleanAnswer = {
     isFoodLabel,
+    productName: cleanProductName(raw.productName, headline),
     headline,
     summary,
     verdict: oneOf(raw.verdict, ["good", "okay", "caution"] as const, "okay"),
@@ -117,6 +125,7 @@ function cleanCard(c: unknown): NumberedCard | null {
     n,
     name,
     simpleName: capitalize(label(clampWords(unquote(str(c.simpleName)), LIMITS.simpleName))),
+    plain: cleanPlain(c.plain, name),
     descriptor: label(clampWords(str(c.descriptor), LIMITS.descriptor)),
     whatItDoes: clampWords(str(c.whatItDoes), LIMITS.whatItDoes),
     inYourBody: clampWords(str(c.inYourBody), LIMITS.inYourBody),
@@ -129,6 +138,22 @@ function cleanCard(c: unknown): NumberedCard | null {
 }
 
 /**
+ * The card's one plain sentence: one line, unquoted, no trailing period, first letter capitalised, at most
+ * PLAIN_MAX_WORDS words and PLAIN_MAX_CHARS characters (cut between words). "" when it only repeats the
+ * ingredient's name, so the app composes a line instead of showing the name twice.
+ */
+export function cleanPlain(value: unknown, name: string): string {
+  let text = label(clampWords(unquote(oneLine(str(value))), PLAIN_MAX_WORDS));
+  while (text.length > PLAIN_MAX_CHARS && text.includes(" ")) {
+    text = label(clampWords(text, text.split(" ").length - 1));
+  }
+  if (text.length > PLAIN_MAX_CHARS) return "";
+  if (!/[a-z]/i.test(text)) return "";
+  if (fold(text) === fold(name)) return "";
+  return capitalize(text);
+}
+
+/**
  * Card names sometimes carry label text the splitter couldn't separate ("Salt. Contains: wheat",
  * "Carnauba wax. Nutrition Facts ..."). Cut at those markers and drop trailing OCR debris.
  */
@@ -136,6 +161,37 @@ export function cleanName(text: string): string {
   return oneLine(text)
     .replace(/[\s.,;:~!*|-]+(contains\b|may contain|nutrition facts|allergens?\s*:|best (by|before)|distributed by|manufactured (by|for)|net w).*$/i, "")
     .replace(/[\s.,;:~!*|-]+$/, "");
+}
+
+export const MAX_PRODUCT_NAME_CHARS = 60;
+const MAX_PRODUCT_NAME_WORDS = 8;
+// Verdict and description phrasing that means the model wrote about the product instead of naming it.
+const NOT_A_NAME =
+  /\b(mostly|simple stuff|some to watch|a few extras|worth knowing|ingredients?|this (is|looks)|looks like|contains|made with|unknown|not (shown|visible|named|listed)|n\/a|none|healthy|unhealthy|good choice|okay choice)\b/i;
+
+/**
+ * The product's printed name, or "" when it isn't a usable name: trimmed to one line, ®/™/© and wrapping quotes
+ * removed, ALL CAPS turned to Title Case, and rejected when it's long, a sentence, verdict-like, or the headline.
+ */
+export function cleanProductName(value: unknown, headline = ""): string {
+  let name = oneLine(str(value))
+    .replace(/[®™©℠]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^["'“‘\s]+|["'”’\s.,;:!|*-]+$/g, "")
+    .trim();
+  if (!name || !/[a-z]/i.test(name)) return "";
+  if (name.length > MAX_PRODUCT_NAME_CHARS) return "";
+  if (name.split(" ").length > MAX_PRODUCT_NAME_WORDS) return "";
+  // A sentence: two clauses split by a full stop, or ends in ! / ?.
+  if (/[.!?]\s+\S/.test(name) || /[!?]$/.test(name)) return "";
+  if (NOT_A_NAME.test(name)) return "";
+  if (headline && name.toLowerCase() === headline.trim().toLowerCase()) return "";
+  if (/[\[\]{}<>\\/=_~^]/.test(name)) return "";
+  const letters = name.replace(/[^a-z]/gi, "");
+  if (letters.length >= 4 && letters === letters.toUpperCase()) {
+    name = name.toLowerCase().replace(/(^|[\s\-(])([a-z])/g, (_m, p: string, c: string) => p + c.toUpperCase());
+  }
+  return name;
 }
 
 // Words a truncated phrase shouldn't end on ("Keeps the mix smooth and" -> "Keeps the mix smooth").
@@ -241,11 +297,12 @@ export function limitViolations(raw: unknown): Record<string, number> {
   if (clampSummary(str(raw.summary)) !== oneLine(str(raw.summary))) bump("summary");
   for (const c of Array.isArray(raw.cards) ? raw.cards : []) {
     if (!isObject(c)) continue;
-    for (const k of ["simpleName", "descriptor", "whatItDoes", "inYourBody", "needItWhy"] as const) {
+    for (const k of ["simpleName", "plain", "descriptor", "whatItDoes", "inYourBody", "needItWhy"] as const) {
       if (words(c[k]) > LIMITS[k]) bump(k);
     }
     if (words(c.flagNote) > LIMITS.note) bump("flagNote");
     if (/\.\s*$/.test(str(c.simpleName)) || /\.\s*$/.test(str(c.descriptor))) bump("trailingPeriod");
+    if (c.plain !== undefined && !cleanPlain(c.plain, str(c.name))) bump("plainMissing");
   }
   return out;
 }

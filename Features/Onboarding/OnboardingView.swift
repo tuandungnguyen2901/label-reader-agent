@@ -136,12 +136,15 @@ private struct OnboardingHeading: View {
 private struct OnboardingPoint: View {
     let text: String
     let systemImage: String
+    /// Same icon column on every row, so the lines of text start at the same place.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
 
     var body: some View {
         Label {
-            Text(text).font(.body).fixedSize(horizontal: false, vertical: true)
+            Text(TextWrap.withoutOrphan(text)).font(.body).fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: systemImage).foregroundStyle(Color("AccentFill"))
+                .frame(width: iconWidth)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -228,7 +231,7 @@ private struct OnboardingCameraPage: View {
         VStack(alignment: .leading, spacing: 20) {
             OnboardingHeading(title: "Use your camera", systemImage: "camera.viewfinder",
                               headingFocused: headingFocused)
-            Text("The camera reads the label for you, so you don't have to type it.")
+            Text(TextWrap.withoutOrphan("The camera reads the label for you, so you don't have to type it."))
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
             OnboardingPoint(text: "Photos stay on your phone.", systemImage: "iphone")
@@ -251,7 +254,7 @@ private struct OnboardingCameraPage: View {
                 .accessibilityIdentifier("onboarding.camera.on")
         case .denied, .restricted:
             VStack(alignment: .leading, spacing: 12) {
-                Text("The camera is off for Label Reader. You can still pick a photo or paste the text. To turn the camera on, open Settings.")
+                Text(TextWrap.withoutOrphan("The camera is off for Label Reader. You can still pick a photo or paste the text. To turn the camera on, open Settings."))
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
@@ -273,7 +276,7 @@ private struct OnboardingCameraPage: View {
                 .tint(Color("AccentFill"))
                 .accessibilityHint("Asks iPhone for camera access now.")
                 .accessibilityIdentifier("onboarding.camera.allow")
-                Text("Not now? Tap Next. You can still pick a photo or paste text.")
+                Text(TextWrap.withoutOrphan("Not now? Tap Next. You can still pick a photo or paste text."))
                     .font(.footnote)
                     .foregroundStyle(Color.onboardingMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -300,7 +303,7 @@ private struct OnboardingAvoidPage: View {
         VStack(alignment: .leading, spacing: 20) {
             OnboardingHeading(title: "Anything you're avoiding?", systemImage: "hand.raised",
                               headingFocused: headingFocused)
-            Text("Tap any that fit. We'll point them out on every label. You can change this later on the Scan tab.")
+            Text(TextWrap.withoutOrphan("Tap any that fit. We'll point them out on every label. You can change this later on the Scan tab."))
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
 

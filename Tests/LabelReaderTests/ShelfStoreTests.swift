@@ -20,23 +20,25 @@ final class ShelfStoreTests: XCTestCase {
     private func analysis(
         _ headline: String = "Mostly oats",
         ingredients: [String] = ["Oats", "Sugar"],
-        allergens: [String] = []
+        allergens: [String] = [],
+        productName: String? = nil
     ) -> LabelAnalysis {
         LabelAnalysis(
             headline: headline,
             summary: "Two sentences. Here.",
             verdict: .okay,
             allergens: allergens,
-            ingredients: ingredients.enumerated().map { Ingredient(position: $0.offset, name: $0.element) }
+            ingredients: ingredients.enumerated().map { Ingredient(position: $0.offset, name: $0.element) },
+            productName: productName
         )
     }
 
     func testAutoSaveStoresEverything() throws {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
-        let a = analysis(allergens: ["Milk"])
+        let a = analysis(allergens: ["Milk"], productName: "Rolled Oats")
         let scan = try store.autoSave(labelText: "  Oats, Sugar  ", analysis: a, date: date)
 
-        XCTAssertEqual(scan.name, "Mostly oats")
+        XCTAssertEqual(scan.name, "Rolled Oats", "the product's name, not the headline")
         XCTAssertEqual(scan.labelText, "Oats, Sugar")
         XCTAssertEqual(scan.scannedAt, date)
         XCTAssertFalse(scan.isPinned)
@@ -74,17 +76,17 @@ final class ShelfStoreTests: XCTestCase {
     }
 
     func testAllIsPinnedFirstThenNewestFirst() throws {
-        let old = try store.autoSave(labelText: "A", analysis: analysis("A"), date: Date(timeIntervalSince1970: 10))
-        try store.autoSave(labelText: "B", analysis: analysis("B"), date: Date(timeIntervalSince1970: 30))
-        try store.autoSave(labelText: "C", analysis: analysis("C"), date: Date(timeIntervalSince1970: 20))
+        let old = try store.autoSave(labelText: "A", analysis: analysis(productName: "Aa"), date: Date(timeIntervalSince1970: 10))
+        try store.autoSave(labelText: "B", analysis: analysis(productName: "Bb"), date: Date(timeIntervalSince1970: 30))
+        try store.autoSave(labelText: "C", analysis: analysis(productName: "Cc"), date: Date(timeIntervalSince1970: 20))
         try store.setPinned(old, true)
-        XCTAssertEqual(try store.all().map(\.name), ["A", "B", "C"])
+        XCTAssertEqual(try store.all().map(\.name), ["Aa", "Bb", "Cc"])
     }
 
     func testRenameIgnoresBlank() throws {
-        let scan = try store.autoSave(labelText: "A", analysis: analysis("Headline"))
+        let scan = try store.autoSave(labelText: "A", analysis: analysis("Headline", productName: "Oat Bar"))
         try store.rename(scan, to: "   ")
-        XCTAssertEqual(scan.name, "Headline")
+        XCTAssertEqual(scan.name, "Oat Bar")
         try store.rename(scan, to: "  Granola  ")
         XCTAssertEqual(scan.name, "Granola")
     }
@@ -100,9 +102,11 @@ final class ShelfStoreTests: XCTestCase {
     }
 
     func testDefaultNameFallbacks() {
-        XCTAssertEqual(SavedScan.defaultName(for: analysis("  Hi  ")), "Hi")
-        XCTAssertEqual(SavedScan.defaultName(for: analysis("", ingredients: ["Oats"])), "Oats")
-        XCTAssertEqual(SavedScan.defaultName(for: analysis("", ingredients: [])), "Untitled scan")
+        XCTAssertEqual(SavedScan.defaultName(for: analysis("Hi", productName: "  Oat Bar  ")), "Oat Bar")
+        XCTAssertEqual(SavedScan.defaultName(for: analysis("Hi"), labelText: "Dist. by: Trader Joe's, Monrovia"),
+                       "Trader Joe's product")
+        XCTAssertEqual(SavedScan.defaultName(for: analysis("Hi"), frontName: "Prego"), "Prego")
+        XCTAssertEqual(SavedScan.defaultName(for: analysis("Hi")), "Unnamed product", "never the headline")
     }
 
     func testInMemoryLaunchArgumentGivesEmptyStore() throws {
@@ -162,8 +166,8 @@ final class ShelfStoreTests: XCTestCase {
     }
 
     func testSearchByNameOrIngredient() throws {
-        let granola = try store.autoSave(labelText: "1", analysis: analysis("Crunchy granola", ingredients: ["Oats", "Honey"]))
-        let bar = try store.autoSave(labelText: "2", analysis: analysis("Peanut bar", ingredients: ["Peanuts", "Sésame seeds"]))
+        let granola = try store.autoSave(labelText: "1", analysis: analysis("Crunchy granola", ingredients: ["Oats", "Honey"], productName: "Granola Crunch"))
+        let bar = try store.autoSave(labelText: "2", analysis: analysis("Peanut bar", ingredients: ["Peanuts", "Sésame seeds"], productName: "Peanut Power Bar"))
         let items = try store.all()
 
         XCTAssertEqual(ShelfStore.shown(items, query: "").count, 2, "blank search shows everything")

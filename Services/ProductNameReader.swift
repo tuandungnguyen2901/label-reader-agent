@@ -10,6 +10,10 @@ struct SizedTextLine: Equatable, Sendable {
     var height: Double
     /// Top edge as a fraction from the top of the photo (0 = top).
     var top: Double
+    /// Vision's confidence in the text (0...1). 1 when unknown.
+    var confidence: Double = 1
+    /// Vision's other readings of the same line, best first. Used when the top one is OCR debris.
+    var alternatives: [String] = []
 }
 
 /// Reads the product name from a photo of the front of the package, on device.
@@ -19,13 +23,24 @@ protocol ProductNameReader: Sendable {
 }
 
 /// Picks the product name from the front of a package: the biggest print, top to bottom.
+///
+/// Lines that are OCR debris ("1 L8 25 02)5/)g", "Dorit&s"), weights, volumes or nutrition text are dropped;
+/// when Vision offers another reading of a line, the first clean one is used. Trailing package words
+/// ("Naturally Flavored", "New") are dropped. Nothing is spell-fixed on device.
 enum ProductNamePicker {
-    static let maxLength = 40
+    static let maxLength = ProductTitle.maxLength
+    /// Lines Vision is less sure of than this are skipped, unless nothing better is left.
+    static let minConfidence = 0.5
 
     static func pick(_ lines: [SizedTextLine]) -> String? {
-        let candidates = lines
-            .map { SizedTextLine(text: clean($0.text), height: $0.height, top: $0.top) }
-            .filter { isNameLike($0.text) }
+        let readable = lines.compactMap { line -> SizedTextLine? in
+            guard let text = ([line.text] + line.alternatives).lazy.map(clean).first(where: isNameLike) else { return nil }
+            var copy = line
+            copy.text = text
+            return copy
+        }
+        let confident = readable.filter { $0.confidence >= minConfidence }
+        let candidates = confident.isEmpty ? readable : confident
         guard let biggest = candidates.map(\.height).max(), biggest > 0 else { return nil }
         // Brand and product name are usually the largest print; keep lines close to the biggest size.
         let big = candidates
@@ -37,16 +52,18 @@ enum ProductNamePicker {
             if next.count > maxLength { break }
             name = next
         }
-        if name.isEmpty, let first = big.first { name = String(first.text.prefix(maxLength)).trimmed }
-        guard !name.isEmpty else { return nil }
-        return looksShouted(name) ? name.capitalized : name
+        if name.isEmpty, let first = big.first { name = ProductTitle.fit(first.text, maxLength: maxLength) }
+        name = ProductTitle.trimTrailingNoise(name)
+        guard !name.isEmpty, ProductTitle.isNameLike(name) else { return nil }
+        return looksShouted(name) ? ProductTitle.titleCased(name) : name
     }
 
-    /// Drops trademark marks and stray punctuation.
+    /// Drops trademark marks, stray punctuation and trailing package words ("Naturally Flavored").
     static func clean(_ text: String) -> String {
         var s = text.replacingOccurrences(of: "[®™©]", with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-        return s.trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters))
+        s = s.trimmingCharacters(in: CharacterSet.whitespaces.union(.punctuationCharacters))
+        return ProductTitle.trimTrailingNoise(s)
     }
 
     private static let noise = try! NSRegularExpression(
@@ -58,7 +75,9 @@ enum ProductNamePicker {
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }.count
         guard letters >= 2 else { return false }
         let range = NSRange(text.startIndex..., in: text)
-        return noise.firstMatch(in: text, range: range) == nil
+        guard noise.firstMatch(in: text, range: range) == nil else { return false }
+        // Mixed digits and odd symbols are OCR debris or a weight ("1 L8 25 02)5/)g", "Dorit&s").
+        return ProductTitle.isNameLike(text)
     }
 
     /// ALL CAPS packaging text reads better as Title Case.
@@ -82,9 +101,16 @@ struct VisionProductNameReader: ProductNameReader {
                 do {
                     try handler.perform([request])
                     let lines = (request.results ?? []).compactMap { obs -> SizedTextLine? in
-                        guard let text = obs.topCandidates(1).first?.string else { return nil }
+                        let candidates = obs.topCandidates(3)
+                        guard let best = candidates.first else { return nil }
                         // Vision boxes are normalized with the origin at the bottom left.
-                        return SizedTextLine(text: text, height: obs.boundingBox.height, top: 1 - obs.boundingBox.maxY)
+                        return SizedTextLine(
+                            text: best.string,
+                            height: obs.boundingBox.height,
+                            top: 1 - obs.boundingBox.maxY,
+                            confidence: Double(best.confidence),
+                            alternatives: candidates.dropFirst().map(\.string)
+                        )
                     }
                     continuation.resume(returning: lines)
                 } catch {

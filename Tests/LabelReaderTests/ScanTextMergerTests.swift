@@ -26,9 +26,9 @@ final class ScanTextMergerTests: XCTestCase {
 
     // MARK: - Merge
 
-    func testSinglePageIsTheIngredientListOnly() {
+    func testSinglePageIsTheIngredientListThenNutritionBlock() {
         let merged = ScanTextMerger.merge(pageLines: [["Ingredients: water, sugar,", "salt.", "Nutrition Facts", "Sodium 5mg"]])
-        XCTAssertEqual(merged.text, "Ingredients: water, sugar, salt.")
+        XCTAssertEqual(merged.text, "Ingredients: water, sugar, salt.\n\nNutrition Facts\nSodium 5mg")
         XCTAssertTrue(merged.fullText.contains("Sodium 5mg"))
     }
 
@@ -48,6 +48,58 @@ final class ScanTextMergerTests: XCTestCase {
         ])
         XCTAssertTrue(merged.text.hasPrefix("Ingredients: oats, salt.\n\n"), merged.text)
         XCTAssertTrue(merged.text.contains("Sodium 200mg"), merged.text)
+        XCTAssertEqual(merged.text, "Ingredients: oats, salt.\n\nNutrition Facts\nSodium 200mg\nAdded Sugars 4g")
+    }
+
+    func testPhotoWithoutAListAddsNoMarketing() {
+        let merged = ScanTextMerger.merge(pageLines: [
+            ["Ingredients: oats, salt."],
+            ["CRUNCHY Honey Oat Clusters", "Good Source of Fiber", "Start your morning with a nourishing bowl"],
+        ])
+        XCTAssertEqual(merged.text, "Ingredients: oats, salt.")
+        XCTAssertTrue(merged.fullText.contains("CRUNCHY"), "full text still has every line")
+    }
+
+    func testMarketingPhotoBeforeTheListIsDroppedButItsAllergenStatementKept() {
+        let merged = ScanTextMerger.merge(pageLines: [
+            ["HONEY OAT CLUSTERS", "Made with real honey", "MAY CONTAIN PEANUTS."],
+            ["Ingredients: oats, honey, salt.", "Contains: wheat."],
+        ])
+        XCTAssertEqual(merged.text, "Ingredients: oats, honey, salt.\nContains: wheat.\nMAY CONTAIN PEANUTS.")
+    }
+
+    func testUnfinishedListIsNotContinuedByMarketing() {
+        let merged = ScanTextMerger.merge(pageLines: [
+            ["Ingredients: oats, sugar,"],
+            ["Start your morning with a nourishing bowl of our granola with the delicious taste of honey"],
+        ])
+        XCTAssertEqual(merged.text, "Ingredients: oats, sugar")
+    }
+
+    func testNutritionFactsBesideTheListBecomeTheirOwnBlock() {
+        let merged = ScanTextMerger.merge(pageLines: [
+            ["Ingredients: cream, Per serving Per Container sugar,", "Calories 250 egg yolks.", "Total Fat 16g 21%",
+             "Contains: milk, egg.", "Sodium 50mg 2%"],
+            ["Ingredients: cream, sugar, egg yolks.", "Contains: milk, egg."],
+        ])
+        XCTAssertEqual(merged.text, """
+            Ingredients: cream, sugar, egg yolks.
+            Contains: milk, egg.
+
+            Nutrition Facts
+            Calories 250
+            Total Fat 16g
+            Sodium 50mg
+            """)
+    }
+
+    func testDuplicateListsOnSeveralPhotosKeepTheBestCopyAndOtherStatements() {
+        let merged = ScanTextMerger.merge(pageLines: [
+            ["Ingredients: CREAM, 590 SK MILK, SUGAR, % DV*", "CONTAINS: MILX"],
+            ["Ingredients: CREAM, SKIM MILK, SUGAR, PECTIN.", "CONTAINS: MILK."],
+            ["Ingredients: CREAM, SKIM MILK, SUGAR, PECTN.", "MAY CONTAIN NUTS."],
+        ])
+        XCTAssertEqual(merged.text, "Ingredients: CREAM, SKIM MILK, SUGAR, PECTIN.\nCONTAINS: MILK.\nMAY CONTAIN NUTS.")
     }
 
     func testCommaKeptOnlyWhenTheNextPageContinuesTheList() {

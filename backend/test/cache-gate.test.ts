@@ -8,7 +8,7 @@ import { handle, requesterHash, LEVELS } from "../src/handler.ts";
 import type { ExplainRequest } from "../src/handler.ts";
 
 const card = (name: string, extra: Partial<Card> = {}): Card => ({
-  name, simpleName: `simple ${name}`, descriptor: "d", whatItDoes: "w", inYourBody: "b",
+  name, simpleName: `simple ${name}`, plain: "Does a job in the food", descriptor: "d", whatItDoes: "w", inYourBody: "b",
   need: "need", needIt: true, needItWhy: "y", flag: "ok", flagNote: null, ...extra,
 });
 
@@ -243,4 +243,47 @@ test("purge SQL covers every level in both tables and escapes LIKE wildcards", (
   assert.ok(purgeSql("2% milk", ["simple"]).includes("'%:simple:2\\% milk'"));
   assert.ok(!purgeSql("o'brien's", ["simple"]).includes("o'b"), "quotes are folded out");
   assert.throws(() => purgeSql("!!", LEVELS));
+});
+
+test("plain: keys carry the prompt version, so p5 cards (no plain line) are never served", async () => {
+  assert.ok(RED.startsWith("p6:simple:"));
+  const store = new MemoryStore();
+  const { plain: _p, ...old } = card("red 40", { simpleName: "Food dye" });
+  store.cards.set("p5:simple:red 40", { card: old as Card, expires: 10_000 });
+  const m = model(() => ({ plain: "Food dye, only for color" }));
+  const explain = makeExplain({ generate: m.generate, store, now: () => 0, defer: (p) => void p });
+  const res = await explain(req("Ingredients: red 40", "a"));
+  assert.match(m.prompts[0], /Write cards only for numbers: 1\./, "the p5 card is a miss");
+  assert.equal(res.kind === "ok" && JSON.parse(res.json).ingredients[0].plain, "Food dye, only for color");
+});
+
+test("plain: a served card stored without it (older row) still works and gets \"\"", async () => {
+  const store = new MemoryStore();
+  const { plain: _p, ...old } = card("red 40");
+  store.cards.set(RED, { card: old as Card, expires: 10_000 });
+  const m = model();
+  const explain = makeExplain({ generate: m.generate, store, now: () => 0, defer: (p) => void p });
+  const res = await explain(req("Ingredients: red 40", "a"));
+  assert.match(m.prompts[0], /All ingredients are already explained/);
+  const ing = res.kind === "ok" ? JSON.parse(res.json).ingredients[0] : null;
+  assert.equal(ing.plain, "");
+  assert.equal(ing.simpleName, "simple red 40");
+});
+
+test("plain: a fresh card without its plain line is shown but not offered to the shared cache", async () => {
+  const store = new MemoryStore();
+  const m = model((n) => (n === "red 40" ? { plain: "Red 40" } : {}));
+  const explain = makeExplain({ generate: m.generate, store, defer: (p) => void p });
+  const res = await explain(req("Ingredients: red 40, salt", "a"));
+  await tick();
+  const ings = res.kind === "ok" ? JSON.parse(res.json).ingredients : [];
+  assert.deepEqual(ings.map((i: Card) => i.plain), ["", "Does a job in the food"]);
+  assert.ok(!store.candidates.has(RED));
+  assert.ok(store.candidates.has(cardKey("simple", "salt")));
+});
+
+test("plain: personal wording in the plain line keeps the card out of the shared cache", () => {
+  assert.ok(isPersonal(card("whey", { plain: "Milk protein, so not for you" }), []));
+  assert.ok(isPersonal(card("whey", { plain: "From milk, not vegan" }), ["vegan"]));
+  assert.ok(!isPersonal(card("whey", { plain: "Milk protein that adds body" }), ["vegan"]));
 });
